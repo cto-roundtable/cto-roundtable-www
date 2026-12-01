@@ -205,6 +205,16 @@ resource "google_cloud_run_v2_service" "www" {
         value = "https://www.${var.domain}"
       }
 
+      # Sweden admission votes (/member/sweden/admission, server/utils/swedenAdmission.ts):
+      # Sweden's own switch, independent of Norway's NUXT_ADMISSIONS_ENABLED, which stays
+      # unset. Snorre 2026-12-01: go live so a manager can start the first vote (Nils
+      # Hagberg). On, Sweden's six voters see the page and the two managers can start votes;
+      # nothing is opened, mailed or posted by switching it on.
+      env {
+        name  = "NUXT_ADMISSIONS_SWEDEN_ENABLED"
+        value = "true"
+      }
+
       env {
         name = "NUXT_DATABASE_URL"
         value_source {
@@ -283,6 +293,13 @@ resource "google_cloud_run_v2_service" "www" {
     # the live revision to var.image_tag (a stale/bootstrap tag).
     ignore_changes = [
       template[0].containers[0].image,
+      # The same CI writes the revision labels build-started and commit-sha
+      # (scripts/cloudbuild-deploy.sh, the deploy-order guard) and gcloud's client
+      # fields; a tofu apply must not wipe them (seen in the plan for the Sweden flag,
+      # 2026-12-01).
+      template[0].labels,
+      client,
+      client_version,
     ]
   }
 }
