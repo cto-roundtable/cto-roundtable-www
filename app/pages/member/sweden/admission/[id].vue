@@ -30,7 +30,7 @@
       <!-- Result, once closed -->
       <section v-if="vote.result" class="panel mb-6" data-test="sweden-admission-result">
         <h2 class="section-title">{{ t('admission.result.title') }}</h2>
-        <p class="outcome mb-3" :class="`outcome-${vote.result.outcome}`">{{ t(`admission.outcome.${vote.result.outcome}`) }}</p>
+        <p class="outcome mb-3" :class="`outcome-${vote.result.outcome}`">{{ outcomeLabel(vote.result.outcome) }}</p>
         <div class="counts mb-3">
           <div><span class="count">{{ vote.result.yes }}</span><span class="label">{{ t('admission.choice.yes') }}</span></div>
           <div><span class="count">{{ vote.result.no }}</span><span class="label">{{ t('admission.choice.no') }}</span></div>
@@ -41,6 +41,9 @@
           <template v-if="vote.result.needed !== null"> {{ t('swedenAdmission.result.needed', { n: vote.result.needed }) }}</template>
         </p>
         <p v-if="vote.result.outcome === 'passed'" class="meta mb-0">{{ t('swedenAdmission.result.nextPassed') }}</p>
+        <p v-else-if="vote.result.outcome === 'no_votes'" class="meta mb-0" data-test="sweden-admission-no-decision">
+          {{ t('swedenAdmission.result.noDecision', { n: vote.result.quorum }) }}
+        </p>
       </section>
 
       <p v-if="vote.state === 'cancelled'" class="panel mb-6 meta">{{ t('swedenAdmission.vote.cancelled') }}</p>
@@ -159,7 +162,7 @@ interface Vote {
   onRoster: boolean
   hasVoted: boolean
   turnout: { voted: number; roster: number }
-  result: { yes: number; no: number; blank: number; outcome: string; needed: number | null } | null
+  result: { yes: number; no: number; blank: number; outcome: string; needed: number | null; quorum: number } | null
   candidate: {
     name: string
     linkedin: string | null
@@ -176,6 +179,10 @@ interface Vote {
 const NOTE_MAX = 2000
 
 const { t } = useI18n()
+// A Sweden vote that did not decide (below the quorum, or no yes or no) is "no decision",
+// and the application stays open: not Norway's "not admitted, no votes cast".
+const outcomeLabel = (o: string) =>
+  o === 'no_votes' ? t('swedenAdmission.outcome.noDecision') : t(`admission.outcome.${o}`)
 const { formatDate } = useLocaleDate()
 const { session, checked } = useAuthSession()
 const { visible, preview } = useSwedenAdmissionFlag()

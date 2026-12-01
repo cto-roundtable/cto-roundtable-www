@@ -1550,7 +1550,7 @@
       "note": "Your note to the voters",
       "noteHint": "Voters see this with the name, LinkedIn and why they want to join.",
       "window": "The vote runs for",
-      "rule": "Secret ballot among the {n} voters on the list. Passes with at least two-thirds yes of the votes cast (blank does not count as cast). Each voter may add a note, which only the managers read, without the author, once the vote is closed. Nothing is posted to Slack or mailed from here.",
+      "rule": "Secret ballot among the {n} voters on the list. Passes with at least two-thirds yes of the votes cast (blank does not count as cast). At least 4 must vote (yes, no or blank), or the vote does not decide and the application stays open. Each voter may add a note, which only the managers read, without the author, once the vote is closed. Nothing is posted to Slack or mailed from here.",
       "confirm": "Start the vote"
     },
     "vote": {
@@ -1569,17 +1569,21 @@
       "whyJoin": "Why they want to join",
       "startedBy": "Started by {name}, {date}",
       "howTitle": "How it is decided",
-      "how": "Passes with at least two-thirds yes of the votes cast; a blank vote does not count as cast. Nobody sees how it is going while it runs, only how many have voted. The result shows when it closes.",
+      "how": "Passes with at least two-thirds yes of the votes cast; a blank vote does not count as cast. At least 4 must vote (yes, no or blank), or the vote does not decide and the application stays open. Nobody sees how it is going while it runs, only how many have voted. The result shows when it closes.",
       "cancelled": "This vote was cancelled. Nothing was counted."
     },
     "result": {
       "needed": "At least {n} yes needed (two-thirds).",
-      "nextPassed": "The application is approved. The managers add the person as a member."
+      "nextPassed": "The application is approved. The managers add the person as a member.",
+      "noDecision": "Fewer than {n} voted, or nobody voted yes or no, so the vote did not decide. The application stays open, and the managers can start a new vote."
     },
     "errors": {
       "notFound": "This vote does not exist, or you are not on its voter list.",
       "load": "Could not load. Try again.",
       "action": "That did not work. Try again."
+    },
+    "outcome": {
+      "noDecision": "No decision"
     }
   },
   "portalVisits": {

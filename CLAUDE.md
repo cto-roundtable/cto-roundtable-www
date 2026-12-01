@@ -611,9 +611,14 @@ reads the other. hq migration 051, on top of 050's tables.
   on the anonymous half (`admission_secret_ballots.note`: no person, no time). Managers read the
   notes with their choice and without an author, and only once the vote is closed
   (`notesVisible`); voters never. Nobody sees a tally while it runs.
-- **Rule** (pure, `server/utils/swedenAdmissionRules.ts`, `tests/unit/sweden-admission.test.ts`):
-  yes / (yes + no) >= 2/3, blank not cast, no quorum, no tie. Passed: join_request `accepted`;
-  failed or no votes: `rejected`. Becoming a member stays the add-new-member step.
+- **Rule** (pure, `server/utils/swedenAdmissionRules.ts`, `tests/unit/sweden-admission.test.ts`;
+  Snorre's answers 2026-12-01): yes / (yes + no) >= 2/3, blank not cast, no tie, and a quorum
+  of `SWEDEN_QUORUM` = 4 ballots (yes, no or blank). Passed: join_request `accepted`; failed:
+  `rejected`; no decision (below the quorum, or no yes or no; stored as result `no_votes`):
+  the application stays `pending` and the managers can start a new vote
+  (`swedenJoinRequestStatusAfter`; Norway's `joinRequestStatusAfter` still rejects). A vote
+  cannot start with fewer active voters than the quorum. New members do not join the voter
+  list. Becoming a member stays the add-new-member step.
 - **The wall**: all Sweden SQL is in `server/utils/swedenAdmission.ts`, every query scoped to
   `roster_group = 'roundtable-sweden'`; every query in `admission.ts` is scoped to
   `'cto-roundtable'`, so Norway's list, finalize, close, cancel and lot never see a Sweden vote.

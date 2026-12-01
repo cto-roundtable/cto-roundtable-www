@@ -10,17 +10,26 @@
  *   threshold  at least two-thirds yes: yes / (yes + no) >= 2/3 of the votes cast, blank
  *              not cast. voteRules preset 'two_thirds', so there is no tie and no lot.
  *   note       every ballot may carry a free-text note, stored on the anonymous half.
+ * Snorre 2026-12-01 (the five open questions of www #114, "all recommended"):
+ *   quorum     at least SWEDEN_QUORUM (4) ballots cast, yes, no or blank, or the vote does
+ *              not decide.
+ *   no decision (below the quorum, or nobody voted yes or no) leaves the application
+ *              PENDING: it is not rejected, and the managers can start a new vote on it.
+ *              Stored as result 'no_votes' (hq 050's CHECK), with the counts beside it.
  *
  * The counting is voteRules.ts (the årsmøte's) and admissionRules.ts's window and
  * application rules, reused, not copied.
  */
-import { countSecretItem, decide, type MeetingChoice, rulesFor } from './voteRules.ts'
+import { countSecretItem, type Decision, decide, type MeetingChoice, type Outcome, rulesFor } from './voteRules.ts'
 
 /** The chapter group this is for. Never 'cto-roundtable': that stays § 4.1 (admission.ts). */
 export const SWEDEN_ADMISSION_GROUP = 'roundtable-sweden'
 
 /** At least 2/3 of yes + no, blank not cast, secret ballot. A 2/3 rule cannot tie. */
 export const SWEDEN_ADMISSION_RULES = rulesFor('two_thirds', 'yes+no', 'secret')
+
+/** A vote decides only when at least this many ballots were cast (yes, no or blank). */
+export const SWEDEN_QUORUM = 4
 
 /** The longest note a ballot may carry (hq 051 CHECK). */
 export const NOTE_MAX = 2000
@@ -44,8 +53,28 @@ export function parseBallotNote(raw: unknown): { ok: true; note: string | null }
  */
 export function countSwedenAdmission(rosterIds: string[], receiptIds: string[], choices: MeetingChoice[]) {
   const { counts } = countSecretItem(rosterIds, [], receiptIds, choices)
-  const decision = decide(counts, SWEDEN_ADMISSION_RULES)
-  return { counts, decision, turnout: receiptIds.length, rosterSize: rosterIds.length }
+  const turnout = receiptIds.length
+  const quorumMet = quorumReached(turnout)
+  const decided = decide(counts, SWEDEN_ADMISSION_RULES)
+  // Below the quorum nothing is decided, whatever the yes and no say.
+  const decision: Decision = quorumMet ? decided : { outcome: 'no_votes', base: decided.base, needed: null }
+  return { counts, decision, turnout, rosterSize: rosterIds.length, quorumMet }
+}
+
+/** Whether enough ballots were cast (yes, no or blank) for the vote to decide. */
+export function quorumReached(ballotsCast: number): boolean {
+  return ballotsCast >= SWEDEN_QUORUM
+}
+
+/**
+ * What the application becomes once a Sweden vote is counted: passed -> accepted,
+ * failed -> rejected, no decision -> it stays pending (Snorre 2026-12-01). Norway's
+ * joinRequestStatusAfter (admissionRules.ts) rejects on no votes and is not changed.
+ */
+export function swedenJoinRequestStatusAfter(outcome: Outcome): 'accepted' | 'rejected' | 'pending' {
+  if (outcome === 'passed') return 'accepted'
+  if (outcome === 'failed') return 'rejected'
+  return 'pending'
 }
 
 /**

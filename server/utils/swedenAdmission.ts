@@ -17,18 +17,22 @@
 //   - The application: the vote hangs off the applicant's pending join_request to
 //     roundtable-sweden (no manual one is created here). Passed: 'accepted' + resolved_at;
 //     the person stays a prospect until they are added as a member, as in Norway.
-//     Failed or no votes: 'rejected'.
+//     Failed: 'rejected'. No decision (fewer than 4 ballots, or no yes or no at all):
+//     the application stays 'pending' and the managers can start a new vote
+//     (Snorre 2026-12-01).
 // Behind its own flag (requireSwedenAdmissions, NUXT_ADMISSIONS_SWEDEN_ENABLED).
 // Nothing here sends mail or Slack.
 import type { H3Event } from 'h3'
 import { candidateFields, rosterSha } from './admission.ts'
-import { closesAtFrom, joinRequestStatusAfter, voteState, windowDays } from './admissionRules.ts'
+import { closesAtFrom, voteState, windowDays } from './admissionRules.ts'
 import {
   countSwedenAdmission,
   notesVisible,
   parseBallotNote,
   SWEDEN_ADMISSION_GROUP,
   SWEDEN_ADMISSION_RULES,
+  SWEDEN_QUORUM,
+  swedenJoinRequestStatusAfter,
 } from './swedenAdmissionRules.ts'
 import { isMeetingChoice, neededFor } from './voteRules.ts'
 
@@ -158,7 +162,13 @@ export async function startSwedenVote(v: SwedenAdmissionViewer, body: Record<str
     throw createError({ statusCode: 409, message: 'A returning member is decided by the managers, not a vote' })
   }
   const roster = await voterRoster()
-  if (roster.length === 0) throw createError({ statusCode: 400, message: 'Sweden has no voters on its list' })
+  if (roster.length < SWEDEN_QUORUM) {
+    // Such a vote could never decide: fewer people could vote than the quorum needs.
+    throw createError({
+      statusCode: 409,
+      message: `Sweden has ${roster.length} active voters on its list; a vote needs at least ${SWEDEN_QUORUM}`,
+    })
+  }
   const opened = new Date()
   const closes = closesAtFrom(opened, days)
   try {
@@ -204,7 +214,7 @@ async function closeSwedenVote(id: string, by: string | null) {
   if (v.preset !== SWEDEN_ADMISSION_RULES.preset) throw new Error(`Sweden vote ${id} has preset ${v.preset}`)
   const rosterIds = (v.roster as any[]).map((r) => r.person_id)
   const { counts, decision } = countSwedenAdmission(rosterIds, v.receipts, v.choices)
-  const jrStatus = joinRequestStatusAfter(decision.outcome, null)
+  const jrStatus = swedenJoinRequestStatusAfter(decision.outcome)
   const [, landed] = (await sql.transaction([
     setActor(sql, by ? `portal:${by}` : 'portal:sweden-admission-window'),
     sql`
@@ -322,7 +332,9 @@ function summary(vote: any, v: SwedenAdmissionViewer, voted: boolean, now: Date)
           no: vote.no as number,
           blank: vote.blank as number,
           outcome: vote.result as string,
-          needed: neededFor(vote.yes + vote.no, SWEDEN_ADMISSION_RULES.preset),
+          // No decision (below the quorum, or no yes or no): there is no "needed" to show.
+          needed: vote.result === 'no_votes' ? null : neededFor(vote.yes + vote.no, SWEDEN_ADMISSION_RULES.preset),
+          quorum: SWEDEN_QUORUM,
         }
       : null,
   }

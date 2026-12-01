@@ -5,15 +5,18 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
-import { ADMISSION_ROSTER_GROUP, ADMISSION_RULES } from '../../server/utils/admissionRules.ts'
+import { ADMISSION_ROSTER_GROUP, ADMISSION_RULES, joinRequestStatusAfter } from '../../server/utils/admissionRules.ts'
 import { admissionAccess } from '../../server/utils/admissionsFlag.ts'
 import {
   countSwedenAdmission,
   NOTE_MAX,
   notesVisible,
   parseBallotNote,
+  quorumReached,
   SWEDEN_ADMISSION_GROUP,
   SWEDEN_ADMISSION_RULES,
+  SWEDEN_QUORUM,
+  swedenJoinRequestStatusAfter,
 } from '../../server/utils/swedenAdmissionRules.ts'
 import type { MeetingChoice } from '../../server/utils/voteRules.ts'
 
@@ -46,44 +49,91 @@ describe('the rule', () => {
   })
 })
 
-describe('counting, with the six founding voters', () => {
-  // [yes, no, blank, outcome, needed]
+describe('counting, with the six founding voters (Snorre 2026-12-01: quorum 4, 2/3 of yes + no)', () => {
+  // [yes, no, blank, outcome, needed]; 'no_votes' = no decision (below the quorum, or no yes or no)
   const cases: [number, number, number, string, number | null][] = [
     [6, 0, 0, 'passed', 4],
     [4, 2, 0, 'passed', 4], // exactly 2/3 passes ("at least")
     [3, 2, 1, 'failed', 4], // 60 %
     [4, 1, 1, 'passed', 4],
-    [2, 1, 3, 'passed', 2], // blanks are not cast: 2 of 3
-    [1, 1, 0, 'failed', 2], // equal is not a tie here, it is below 2/3
+    [2, 1, 3, 'passed', 2], // blanks are not cast for the 2/3, but they count for the quorum
+    [3, 1, 0, 'passed', 3], // exactly the quorum
+    [2, 2, 0, 'failed', 3], // equal is not a tie here, it is below 2/3
     [3, 3, 0, 'failed', 4],
-    [1, 0, 5, 'passed', 1], // no quorum today: one yes and five blanks pass (open question)
-    [0, 0, 6, 'no_votes', null],
-    [0, 0, 0, 'no_votes', null],
+    [1, 0, 5, 'passed', 1], // quorum met by blanks: one yes against no no passes
     [0, 6, 0, 'failed', 4],
+    // Below the quorum: no decision, whatever the yes and no say.
+    [3, 0, 0, 'no_votes', null],
+    [2, 1, 0, 'no_votes', null],
+    [1, 1, 0, 'no_votes', null],
+    [0, 3, 0, 'no_votes', null],
+    [1, 0, 2, 'no_votes', null],
+    // Quorum met, but nobody voted yes or no.
+    [0, 0, 6, 'no_votes', null],
+    [0, 0, 4, 'no_votes', null],
+    [0, 0, 0, 'no_votes', null],
   ]
   for (const [yes, no, blank, outcome, needed] of cases) {
     test(`${yes} yes, ${no} no, ${blank} blank: ${outcome}`, () => {
-      const { counts, decision, turnout } = run(yes, no, blank)
+      const { counts, decision, turnout, quorumMet } = run(yes, no, blank)
       assert.deepEqual([counts.yes, counts.no, counts.blank], [yes, no, blank])
       assert.equal(decision.outcome, outcome)
       assert.equal(decision.needed, needed)
       assert.equal(turnout, yes + no + blank)
+      assert.equal(quorumMet, yes + no + blank >= 4)
     })
   }
+  test('the quorum is 4 ballots, yes, no or blank', () => {
+    assert.equal(SWEDEN_QUORUM, 4)
+    assert.equal(quorumReached(3), false)
+    assert.equal(quorumReached(4), true)
+    assert.equal(quorumReached(6), true)
+    assert.equal(quorumReached(0), false)
+  })
   test('two-thirds, not 66 %: 33 yes and 17 no (66.0 %) fails, 34 and 17 passes', () => {
     assert.equal(run(33, 17, 0, 50).decision.outcome, 'failed')
     assert.equal(run(34, 17, 0, 51).decision.outcome, 'passed')
   })
-  test('never a tie, at any size up to 60', () => {
+  test('never a tie; with the quorum met, passes exactly at 2/3 of yes + no, up to 60', () => {
     for (let yes = 0; yes <= 30; yes++)
-      for (let no = 0; no <= 30; no++) {
-        const { decision } = run(yes, no, 0, 60)
-        assert.notEqual(decision.outcome, 'tie')
-        if (yes + no > 0) assert.equal(decision.outcome === 'passed', 3 * yes >= 2 * (yes + no), `${yes}/${no}`)
-      }
+      for (let no = 0; no <= 30; no++)
+        for (const blank of [0, 1, 4]) {
+          const { decision } = run(yes, no, blank, 70)
+          assert.notEqual(decision.outcome, 'tie')
+          const decides = yes + no + blank >= 4 && yes + no > 0
+          if (!decides) assert.equal(decision.outcome, 'no_votes', `${yes}/${no}/${blank}`)
+          else assert.equal(decision.outcome === 'passed', 3 * yes >= 2 * (yes + no), `${yes}/${no}/${blank}`)
+        }
   })
   test('a mismatch between receipts and choices is refused, not guessed', () => {
     assert.throws(() => countSwedenAdmission(roster(6), ['p0', 'p1'], ballots(1, 0, 0)))
+  })
+})
+
+describe('the application after a Sweden vote', () => {
+  test('passed is accepted, failed is rejected, no decision stays pending', () => {
+    assert.equal(swedenJoinRequestStatusAfter('passed'), 'accepted')
+    assert.equal(swedenJoinRequestStatusAfter('failed'), 'rejected')
+    assert.equal(swedenJoinRequestStatusAfter('no_votes'), 'pending')
+  })
+  test('end to end: 3 ballots leave it pending, 4 decide', () => {
+    assert.equal(swedenJoinRequestStatusAfter(run(3, 0, 0).decision.outcome), 'pending')
+    assert.equal(swedenJoinRequestStatusAfter(run(3, 0, 1).decision.outcome), 'accepted')
+    assert.equal(swedenJoinRequestStatusAfter(run(1, 2, 1).decision.outcome), 'rejected')
+  })
+  test("Norway's rule is unchanged: no votes there still rejects", () => {
+    assert.equal(joinRequestStatusAfter('no_votes', null), 'rejected')
+  })
+  test("the Sweden close uses the Sweden mapping, never Norway's", () => {
+    const src = readFileSync('server/utils/swedenAdmission.ts', 'utf8')
+    assert.match(src, /swedenJoinRequestStatusAfter\(decision\.outcome\)/)
+    assert.doesNotMatch(src, /[^n]joinRequestStatusAfter\(/)
+  })
+  test('the page texts say the same quorum as the code', () => {
+    for (const lang of ['nb', 'en', 'sv']) {
+      const t = JSON.parse(readFileSync(`i18n/locales/${lang}.json`, 'utf8')).swedenAdmission
+      for (const text of [t.start.rule, t.vote.how]) assert.match(text, new RegExp(`\\b${SWEDEN_QUORUM}\\b`), lang)
+    }
   })
 })
 

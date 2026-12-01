@@ -1550,7 +1550,7 @@
       "note": "Notatet ditt til de som stemmer",
       "noteHint": "De som stemmer ser dette sammen med navn, LinkedIn og hvorfor de vil bli med.",
       "window": "Avstemningen varer i",
-      "rule": "Hemmelig avstemning blant de {n} på listen. Vedtatt med minst to tredjedeler ja av de avgitte stemmene (blankt regnes ikke som avgitt). Hver kan legge ved et notat, som bare de ansvarlige leser, uten navn, når avstemningen er stengt. Ingenting postes i Slack eller sendes på e-post herfra.",
+      "rule": "Hemmelig avstemning blant de {n} på listen. Vedtatt med minst to tredjedeler ja av de avgitte stemmene (blankt regnes ikke som avgitt). Minst 4 må stemme (ja, nei eller blankt), ellers avgjør ikke avstemningen noe, og søknaden står åpen. Hver kan legge ved et notat, som bare de ansvarlige leser, uten navn, når avstemningen er stengt. Ingenting postes i Slack eller sendes på e-post herfra.",
       "confirm": "Start avstemningen"
     },
     "vote": {
@@ -1569,17 +1569,21 @@
       "whyJoin": "Hvorfor de vil bli med",
       "startedBy": "Startet av {name}, {date}",
       "howTitle": "Slik avgjøres det",
-      "how": "Vedtatt med minst to tredjedeler ja av de avgitte stemmene; blankt regnes ikke som avgitt. Ingen ser hvordan det går mens den pågår, bare hvor mange som har stemt. Resultatet vises når den stenger.",
+      "how": "Vedtatt med minst to tredjedeler ja av de avgitte stemmene; blankt regnes ikke som avgitt. Minst 4 må stemme (ja, nei eller blankt), ellers avgjør ikke avstemningen noe, og søknaden står åpen. Ingen ser hvordan det går mens den pågår, bare hvor mange som har stemt. Resultatet vises når den stenger.",
       "cancelled": "Denne avstemningen ble avlyst. Ingenting ble telt."
     },
     "result": {
       "needed": "Det trengs minst {n} ja (to tredjedeler).",
-      "nextPassed": "Søknaden er godkjent. De ansvarlige legger personen til som medlem."
+      "nextPassed": "Søknaden er godkjent. De ansvarlige legger personen til som medlem.",
+      "noDecision": "Færre enn {n} stemte, eller ingen stemte ja eller nei, så avstemningen avgjorde ingenting. Søknaden står åpen, og de ansvarlige kan starte en ny avstemning."
     },
     "errors": {
       "notFound": "Denne avstemningen finnes ikke, eller du står ikke på listen.",
       "load": "Kunne ikke laste. Prøv igjen.",
       "action": "Det gikk ikke. Prøv igjen."
+    },
+    "outcome": {
+      "noDecision": "Ingen avgjørelse"
     }
   },
   "portalVisits": {
