@@ -22,7 +22,7 @@
                 <span class="name">{{ v.candidateName }}</span>
                 <span class="tag" :class="`tag-${v.state}`">{{ t(`admission.state.${v.state}`) }}</span>
                 <span v-if="v.state === 'closed' && v.result" class="tag" :class="`tag-${v.result.outcome}`">
-                  {{ t(`admission.outcome.${v.result.outcome}`) }}
+                  {{ outcomeLabel(v.result.outcome) }}
                 </span>
                 <span v-if="v.state === 'open' && v.onRoster && !v.hasVoted" class="tag tag-todo">{{ t('admission.votes.yourTurn') }}</span>
                 <span v-if="v.hasVoted" class="tag">{{ t('admission.votes.voted') }}</span>
@@ -177,6 +177,10 @@ interface Person {
 }
 
 const { t } = useI18n()
+// A Sweden vote that did not decide (below the quorum, or no yes or no) is "no decision",
+// and the application stays open: not Norway's "not admitted, no votes cast".
+const outcomeLabel = (o: string) =>
+  o === 'no_votes' ? t('swedenAdmission.outcome.noDecision') : t(`admission.outcome.${o}`)
 const { formatDate } = useLocaleDate()
 const { session, checked } = useAuthSession()
 const { visible, preview } = useSwedenAdmissionFlag()
