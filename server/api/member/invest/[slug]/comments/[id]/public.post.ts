@@ -7,6 +7,6 @@ export default defineEventHandler(async (event) => {
   const { offering } = await requireVisibleOffering(personId, slug)
   if (!(await isDocumentCommentReader(personId))) throw createError({ statusCode: 403, message: 'Forbidden' })
   const body = (await readBody(event)) ?? {}
-  await setDocumentReplyPublic(offering.id, id, body.public)
+  await setDocumentReplyPublic(personId, offering.id, id, body.public)
   return { ok: true }
 })

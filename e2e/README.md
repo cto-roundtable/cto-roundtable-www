@@ -87,8 +87,8 @@ add `invest-4`; if nobody is in it yet, make it synthetic.
   holds no title, reason or note.
 - `session-signup.spec.ts`: the online info session sign-up on `/member/invest/ctori-4`,
   needs hq migration 049 on the branch. Sets ctori-4's status ON THE BRANCH (draft, then
-  interest) and puts it back. The card is first on the page and on a phone screen without
-  scrolling; a member who has not answered and one who said no can sign up, and
+  interest) and puts it back. The card is under the deck (and the FAQ and question cards) and
+  above the answer; a member who has not answered and one who said no can sign up, and
   `invest_subscriptions` is unchanged by it; a member sees only their own; the committee
   gets the list with e-mails, the board alone gets nothing; undo deletes the row. Phone
   screens in `.run/session-signup/` (the committee list with e-mails masked).
@@ -104,6 +104,16 @@ add `invest-4`; if nobody is in it yet, make it synthetic.
   Phone and desktop screens in `.run/session-times/` (names masked). Run it on its own
   (`--workers=1`, or one spec at a time): it and `session-signup.spec.ts` both set ctori-4's
   status.
+- `ctori-faq.spec.ts`: CTORI questions and FAQ, needs hq migration 054 and an FAQ on the
+  branch (`DATABASE_URL=<branch> node scripts/invest-faq.mjs import ctori-4 <file> --confirm`;
+  the file is member material, never in a repo). Sets ctori-4 to interest ON THE BRANCH and
+  puts it back; every thread and item it made is deleted. Published items to members without
+  origin, everything to the committee; only the committee writes the FAQ (member, Swede, board
+  alone: 404); a question from every place (general, an FAQ item, the deck as a whole, a slide)
+  with its place, shared and private replies, "Legg i FAQ-en" pointing back at the thread with an
+  origin that names nobody, order and retire, the audit actor. Phone screens of the offering
+  page, the FAQ, Spørsmål og svar, the deck and the committee inbox in `.run/ctori-faq/` (names
+  blurred). Run it with `--workers=1`: it sets ctori-4's status like the session specs.
 - `committee-page.spec.ts`: CTORI4 after 2026-11-12, on the branch (status set to interest
   and put back, every touched row restored). The Oversikt banner reads "… er åpen for
   interesse nå"; the form has "Kanskje" with the hint to the session and no "vil vite mer"

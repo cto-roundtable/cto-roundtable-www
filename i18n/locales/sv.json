@@ -29,7 +29,10 @@
     "collapse": "Dölj undermenyn för {item}",
     "generalMeeting": "Årsmöte",
     "admission": "Antagning",
-    "swedenAdmission": "Antagning Sverige"
+    "swedenAdmission": "Antagning Sverige",
+    "investFaq": "FAQ",
+    "investQuestions": "Frågor och svar",
+    "investCommitteeQuestions": "Frågor (kommittén)"
   },
   "layout": {
     "signedInAs": "Inloggad som",
@@ -1220,6 +1223,136 @@
         "helpLine": "Vill bidra: {text}",
         "updatedLine": "Uppdaterad {date}"
       }
+    },
+    "cards": {
+      "faqTitle": "FAQ",
+      "faqSub": "{n} frågor och svar",
+      "faqEmpty": "Kommer snart",
+      "questionsTitle": "Frågor och svar",
+      "questionsSub": "{n} delade med alla",
+      "questionsWaiting": "{n} väntar på kommittén"
+    },
+    "faq": {
+      "title": "FAQ",
+      "intro": "Svar på det medlemmarna har frågat om {name}: på onlinemötena, på Slack och här i portalen. Tryck på en fråga för att se svaret.",
+      "missing": "Saknas något? Fråga om en punkt, eller {link}.",
+      "missingLink": "ställ en egen fråga",
+      "empty": "Inga frågor och svar ännu.",
+      "askAbout": "Fråga om detta",
+      "threads": "{n} fråga här | {n} frågor här",
+      "threadsHeading": "Frågor om den här punkten",
+      "expandAll": "Öppna alla",
+      "collapseAll": "Stäng alla",
+      "draftChip": "Utkast",
+      "retiredChip": "Indragen",
+      "errors": {
+        "section": "Skriv en sektion.",
+        "question": "Skriv frågan.",
+        "answer": "Skriv svaret.",
+        "tooLong": "Texten är för lång.",
+        "status": "Okänd status.",
+        "origin": "Källan är ogiltig.",
+        "move": "Den kan inte flyttas dit."
+      }
+    },
+    "questions": {
+      "title": "Frågor och svar",
+      "intro": "Fråga kommittén om {name}. Du väljer vem som ser det: bara kommittén, eller alla medlemmar. Det som delas med alla står nedan, med svaret, och bra svar hamnar i FAQ:n.",
+      "askHeading": "Ställ en fråga",
+      "askLabel": "Din fråga",
+      "submit": "Skicka",
+      "sent": "Skickat. Kommittén svarar, och svaret kommer här.",
+      "sharedHeading": "Delat med alla",
+      "sharedEmpty": "Inga frågor är delade med alla ännu.",
+      "mineHeading": "Dina frågor",
+      "mineEmpty": "Du har inte frågat något ännu.",
+      "seeFaq": "Se FAQ:n",
+      "inFaq": "I FAQ:n",
+      "committee": "Kommittén",
+      "answerLabel": "Svar",
+      "status": {
+        "waiting": "Väntar på svar",
+        "answered": "Besvarad",
+        "shared": "Delad",
+        "faq": "I FAQ:n",
+        "withdrawn": "Återkallad"
+      },
+      "place": {
+        "deck": "Presentationen",
+        "deckSlide": "Presentationen, slide {n}",
+        "doc": "{name}",
+        "docSlide": "{name}, sida {n}",
+        "faq": "FAQ: {question}",
+        "general": "Allmänt"
+      },
+      "deckLine": "Inga frågor delade med alla ännu | {n} fråga delad med alla | {n} frågor delade med alla",
+      "deckLink": "Se frågor och svar",
+      "askDeck": "Fråga om presentationen",
+      "askDeckTitle": "Fråga om presentationen",
+      "errors": {
+        "faqItem": "Den punkten finns inte längre i FAQ:n."
+      }
+    },
+    "inbox": {
+      "title": "Frågor: kommittén",
+      "intro": "Alla frågor om {name}, från presentationen, FAQ:n och Frågor och svar, med namn. Svara privat eller för alla, och lägg bra svar i FAQ:n.",
+      "tabQuestions": "Frågor",
+      "tabFaq": "FAQ",
+      "filter": {
+        "waiting": "Väntar på svar",
+        "all": "Alla",
+        "shared": "Delade",
+        "faq": "I FAQ:n"
+      },
+      "empty": "Inga frågor här.",
+      "visibleTo": {
+        "committee": "Bara kommittén ser frågan",
+        "all": "Alla medlemmar ser frågan"
+      },
+      "replyPrivate": "Privat",
+      "replyAll": "För alla",
+      "replyHint": {
+        "private": "Bara den som frågade ser svaret.",
+        "all": "Alla medlemmar ser svaret och frågan (utan namn om frågan var till kommittén)."
+      },
+      "promote": "Lägg i FAQ:n",
+      "promoteTitle": "Lägg i FAQ:n",
+      "promoteIntro": "Frågan och det senaste svaret är ifyllda. Skriv om dem så att de passar alla, utan namn.",
+      "section": "Sektion",
+      "newSection": "Ny sektion",
+      "newSectionName": "Namn på ny sektion",
+      "question": "Fråga",
+      "answer": "Svar",
+      "answerHint": "Tom rad = nytt stycke, rad som börjar med \"- \" = punktlista, **fet**.",
+      "publish": "Publicera",
+      "saveDraft": "Spara som utkast",
+      "cancel": "Avbryt",
+      "save": "Spara",
+      "promoted": "Lagd i FAQ:n.",
+      "faqIntro": "Ordningen här är den ordning medlemmarna ser. Utkast och indragna punkter ser bara kommittén.",
+      "newItem": "Ny punkt",
+      "edit": "Redigera",
+      "moveUp": "Flytta upp",
+      "moveDown": "Flytta ned",
+      "setPublished": "Publicera",
+      "setDraft": "Gör till utkast",
+      "setRetired": "Dra in från FAQ:n",
+      "origin": "Källa",
+      "originKind": {
+        "meeting": "Möte",
+        "slack": "Slack",
+        "thread": "Fråga i portalen",
+        "document": "Dokument"
+      },
+      "threadsOn": "Inga frågor | {n} fråga | {n} frågor",
+      "waitingOn": "{n} väntar",
+      "status": {
+        "draft": "Utkast",
+        "published": "Publicerad",
+        "retired": "Indragen"
+      },
+      "openThread": "Se tråden",
+      "waitingBadge": "{n} väntar"
     }
   },
   "consent": {

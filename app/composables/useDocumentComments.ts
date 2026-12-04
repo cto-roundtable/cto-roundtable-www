@@ -1,7 +1,7 @@
-// The comments on one offering document (the deck), shared by the list under the viewer
-// (InvestDocumentComments) and the markers and threads in it (InvestDeckCommentLayer):
-// one load, one set of threads, so a comment written in either shows in both. What a
-// viewer gets is decided on the server (server/utils/investComments.ts).
+// The comments on one offering document (the deck), for the markers and threads in it
+// (InvestDeckCommentLayer) and the page's "shared with everyone" count. Threads from every
+// place (the FAQ, the offering in general) are useOfferingQuestions'. What a viewer gets is
+// decided on the server (server/utils/investComments.ts).
 import type { MaybeRefOrGetter } from 'vue'
 
 export type CommentVisibility = 'committee' | 'all'

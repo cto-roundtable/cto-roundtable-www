@@ -673,26 +673,38 @@ binds nobody.
   it was. Built for the CTORI4 deck; other pages may use it, none does yet (ctori-4
   decision 2026-10-30-deck-viewer-scope). The invitation links there, not to share
   links.
-- **Comments and questions on a document** (hq migration 043, `invest_document_comments`;
-  all SQL in `server/utils/investComments.ts`, UI `InvestDocumentComments` under the
-  frame; 044 added the writer's choice and the place in the slide). A member writes a
-  question or comment on the CURRENT version, optionally on a slide (`slide` = a `<section id>` of that version,
-  checked on write, or a slide's number; the outline is parsed from the document and
-  cached per sha256) with a quoted passage. Where in the slide: `anchor` (a section id or
-  a block anchor such as `part1~p[2]`) and `target` (prefix/suffix, point, level; cleaned
-  to those fields). The WRITER chooses who sees it (044): "bare komiteen" (`public` false,
-  the default: `DEFAULT_VISIBILITY`) or "alle" (`public` true on the root: every member who
-  can see the offering sees it, with the writer's name while `PUBLIC_SHOWS_AUTHOR`, and
-  the replies on it marked for everyone). The committee (`current-komite`,
-  `isDocumentCommentReader`) sees every thread with names and is the only one that
-  replies; a reply marked public ("for alle") on a committee-only question shows the
-  question and that reply to every member, without the asker's name. A member sees
-  their own threads and never which committee member replied. Filtering is in SQL. Comments stay tied to the
-  version they were written on, so a new deck keeps them readable ("written on version
-  1"). The offering page shows the committee how many threads wait on it. "Show the
-  slide" asks the viewer to go to that slide.
+- **Questions: one thread from the deck to the FAQ** (hq migrations 043, 044, 054,
+  `invest_document_comments`; all SQL in `server/utils/investComments.ts`; Snorre 2026-12-04:
+  "come up with a really neat way of keeping this red thread of questions"). Every question
+  or comment about an offering is ONE thread (a root plus the committee's replies, one level),
+  whatever door it came in by, and moves along one line: asked -> answered -> shared with
+  everyone -> in the FAQ. Its PLACE stays with it: a spot on a slide (`document_id` + `slide`,
+  `anchor`, `target`, `quote`), a document as a whole (`document_id`, no anchor), an FAQ item
+  (`faq_item_id`, "Spør om dette"), or the offering in general (neither). `offering_id` is on
+  every row (054's trigger fills it from the document, FAQ item or root, and keeps a reply on
+  its root's place). On a document, a thread is written on the CURRENT version and stays tied
+  to it ("written on version 1"); the slide is a `<section id>` of that version (checked on
+  write; the outline is parsed per sha256) or a slide's number. The WRITER chooses who sees it
+  (044): "bare komiteen" (`public` false, `DEFAULT_VISIBILITY`) or "alle" (`public` true on the
+  root: every member who can see the offering, with the writer's name while
+  `PUBLIC_SHOWS_AUTHOR`). The committee (`current-komite`, `isDocumentCommentReader`) sees every
+  thread with names and is the only one that replies, privately or "for alle"; a public reply on
+  a committee-only question shows the question and that reply to every member, without the
+  asker's name. A member sees their own threads and never which committee member replied. The
+  rule is ONE SQL condition (`threadRows`), the same for every place, so the reply, "for alle"
+  and withdraw routes (`comments/:id/...`) work on every place. Every write runs `setActor`.
+  How far a thread has come (`threadStatus`: venter på svar, besvart, delt, i FAQ-en, trukket)
+  and its place chip and link (`placeLabel`) are pure in `app/utils/investQuestions.ts`
+  (`tests/unit/invest-faq.test.ts`). Routes: `GET|POST .../questions` (every place; a POST is
+  general or `faqItemId`), `.../documents/:key/comments` (the deck).
+- **The deck page** (`/member/invest/:slug/dokument/:key`): no list under the frame (Snorre
+  2026-12-04: clicking in the slide comes first); one line under it, "N spørsmål delt med alle ·
+  Se spørsmål og svar". The toolbar has "Spør om presentasjonen" (a thread on the deck as a whole)
+  and "Kommenter". On a phone both are icons inside the button's default slot: a default slot
+  replaces Vuetify's `icon` prop, so an `icon` there renders an empty button. `?thread=<id>`
+  opens that thread on its slide once the frame is ready (the links from the other pages).
 - **Comments IN the deck** (ctori-4 dc-65): `InvestDeckCommentLayer` over the viewer's
-  frame, on the same `useDocumentComments` as the list. In the frame runs huddle's
+  frame, on `useDocumentComments`. In the frame runs huddle's
   review-kit **bridge**, copied byte for byte into `app/vendor/huddle-review-kit/` (the
   frame half only, MIT; update it from huddle, never edit it here; biome skips it). The
   viewer injects it after its own script under the same CSP nonce. The bridge names the
@@ -702,8 +714,41 @@ binds nobody.
   selected words get a "Kommenter" chip. On: a tap on a block comments on it. A marker
   opens the thread beside the deck (a bottom sheet on a phone). Every new comment starts
   at "bare komiteen", whatever was chosen last.
+- **The FAQ** (`/member/invest/:slug/faq`; hq migration 054, `invest_faq_items`; SQL in
+  `server/utils/investFaq.ts`, pure rules in `server/utils/investFaqRules.ts`, pinned by
+  `tests/unit/invest-faq.test.ts`; Snorre 2026-12-04: "it's not going to be a file, it goes
+  directly into the system"). One row per question and answer: `section`, `position`, a
+  plain-text `answer` (blank line = paragraph, "- " = list, `**bold**`; rendered by
+  `InvestFaqAnswer` as text, never v-html), `status` draft | published | retired (never
+  deleted), `origin` (meeting / slack / thread / document with a label, never names) and
+  `from_thread_id`. Published items go to everyone who sees the offering; drafts, retired
+  items and origin to the committee only (`faqItemView`). Order: sections in the order of their
+  first item, every order write renumbers the offering to 10, 20, … so a section stays together
+  and a move (within its section) is a swap. The page: sections of folded panels (several open
+  at once), `#faq-<id>` opens one, "Spør om dette" asks on that item, and the threads on it the
+  member may see sit under the answer. The content is one language (English for CTORI4); the
+  page around it follows the member's. The content is member material: it lives in the database
+  only, never in a repo; `scripts/invest-faq.mjs show|import` (with `DATABASE_URL`, import adds
+  only questions not there yet, nothing without `--confirm`) loads a JSON file kept off GitHub.
+- **Spørsmål og svar** (`/member/invest/:slug/sporsmal`): "Still et spørsmål" (a general
+  thread), then "Delt med alle" (every thread shared with everyone, from every place, each with
+  its place chip linking back: the deck on that thread, the FAQ item, or "Generelt", and "I
+  FAQ-en" when it was promoted), then "Dine spørsmål" with their status.
+- **The committee's question inbox** (`/member/invest/:slug/komite/sporsmal`; committee only:
+  the write routes are the 404 for anyone else via `requireFaqManager`, and the page shows
+  nothing without `canReply`). Tab "Spørsmål": every thread with names, filtered venter på svar
+  (default) / alle / delt / i FAQ-en (`inInbox`), each with its place, who asked, who sees it,
+  a reply box (privat / for alle; "for alle" preselected on a question for "alle"), and "Legg i
+  FAQ-en": a dialog prefilled with the question and the latest reply (`promoteDraft`) and a
+  section, saved as a published item with `from_thread_id` and origin `{kind: 'thread'}`
+  (`POST .../questions/:id/faq`). Tab "FAQ": items by section with status, origin and how many
+  threads hang on each; edit, move up/down, publish, back to draft, retire, "Nytt punkt"
+  (`POST .../faq`, `PATCH .../faq/:id`, `POST .../faq/:id/move`). Nothing here sends mail or
+  Slack. i18n keys under `invest.faq.*`, `invest.questions.*`, `invest.inbox.*`,
+  `invest.cards.*`. e2e: `e2e/ctori-faq.spec.ts` (needs hq 054 and an FAQ on the branch).
 - **Online info session sign-up** (hq migration 049, `invest_session_signups`; all SQL in
-  `server/utils/investSessions.ts`, UI `InvestSessionSignup` first on the page; the
+  `server/utils/investSessions.ts`, UI `InvestSessionSignup` under the deck and the FAQ and
+  question cards; the
   committee's list `InvestSessionSignupList` is on the committee page). There is no fixed info meeting: a member asks for one
   ("Ja, jeg vil være med på et nettmøte"), and Snorre finds a time with everyone who signed
   up (2026-11-11). It is NOT an answer to the offering: a member who has not answered, or
@@ -746,13 +791,18 @@ binds nobody.
   mer" only while some row has it) with the totals on top, the same numbers as
   `invest-offering.mjs show` (`interestTotals`). `current-komite` only
   (`getCommitteePage`): a member, the board alone, anyone else gets the 404, and nothing is
-  read before the gate. Reached from a "Komitésiden" link at the top of the offering page
-  (and one line where the list used to be), and a "Komitésiden" sub-item under "CTORI 4"
-  in the menu for the committee. Tables on a wide screen, a card per row on a phone.
+  read before the gate. Reached from the "Komitésiden" sub-item under "CTORI 4" in the menu,
+  not from the offering page (Snorre 2026-12-04). Tables on a wide screen, a card per row on a phone.
   e2e: `e2e/committee-page.spec.ts`.
+- **The offering page** (`/member/invest/:slug`, Snorre 2026-12-04): the documents (the deck)
+  first, right under them two cards, FAQ ("N spørsmål og svar") and Spørsmål og svar ("N delt
+  med alle"; the committee also "N venter på komiteen"), then the session card, the facts and
+  the answer. No committee links on the page: the menu has them.
 - **Entry points**: `InvestOfferingBanner` on `/member` and `/member/sweden` ("{name} er
   åpen for interesse nå" while the status is `interest`) until the
-  member has answered, and a nav item from `session.investOffering`. A magic-link
+  member has answered, and a nav item from `session.investOffering` with sub-items for every
+  member ("Som medlem", "FAQ", "Spørsmål og svar"; the committee also "Komitésiden" and
+  "Spørsmål (komiteen)"). A magic-link
   sign-in lands on `/member`, not on the deep link; the banner is what bridges that.
 - **Operating it from a box** (the committee reads answers on its page now):
   `scripts/invest-offering.mjs show|publish|status` with `DATABASE_URL`. `publish`

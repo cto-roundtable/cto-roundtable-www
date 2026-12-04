@@ -86,14 +86,15 @@ test('draft: the committee previews it, a plain member and the board alone get t
   await page.goto(`/member/invest/${SLUG}`)
   const heading = page.getByRole('heading', { name: 'Vil du høre mer først?' })
   await expect(heading).toBeVisible({ timeout: 20_000 })
-  // First on the page: above the deck and above the answer, and on screen without scrolling.
+  // Under the deck and the FAQ / question cards since 2026-12-04 (Snorre: "bump the deck to
+  // the top"; it was first on the page from 2026-11-11), and still above the answer.
   const top = (await heading.boundingBox())!.y
   const answer = (await page.getByRole('heading', { name: 'Er du med?' }).boundingBox())!.y
   expect(top).toBeLessThan(answer)
   const deck = page.locator('.doc-card').first()
-  if (await deck.count()) expect(top).toBeLessThan((await deck.boundingBox())!.y)
+  if (await deck.count()) expect(top).toBeGreaterThan((await deck.boundingBox())!.y)
   const button = page.getByRole('button', { name: 'Ja, jeg vil være med på et nettmøte' })
-  expect((await button.boundingBox())!.y + 40).toBeLessThan(PHONE.height)
+  await expect(button).toBeVisible()
   await expect(
     page.getByText('Ikke forpliktende, og ikke det samme som å melde interesse for å investere.'),
   ).toBeVisible()

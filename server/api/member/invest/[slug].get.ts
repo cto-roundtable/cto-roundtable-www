@@ -3,23 +3,26 @@
 // their holdings, names only) and the anonymous totals. Also the member's own sign-up
 // for an online info session, and for the committee how many have signed up (the list
 // itself is on GET .../komite), and the candidate times for that session with the
-// member's own ticks. 404 for an offering they may not see
+// member's own ticks, and the counts for the FAQ and question cards. 404 for an offering they may not see
 // (server/utils/invest.ts: requireVisibleOffering).
 export default defineEventHandler(async (event) => {
   const { personId } = event.context.session
   const slug = getRouterParam(event, 'slug') ?? ''
   const { offering, preview } = await requireVisibleOffering(personId, slug)
 
-  const [mine, session, picks, sessionTimes, known, aggregate, documents, isCommittee] = await Promise.all([
-    getMyInterest(offering.id, personId),
-    getMySessionSignup(offering.id, personId),
-    getMyPicks(offering.id, personId),
-    listSessionTimes(offering.id),
-    getKnownForInterest(offering.id, personId),
-    getInterestAggregate(offering.id),
-    listOfferingDocuments(offering.id),
-    isDocumentCommentReader(personId),
-  ])
+  const [mine, session, picks, sessionTimes, known, aggregate, documents, isCommittee, faqItems, counts] =
+    await Promise.all([
+      getMyInterest(offering.id, personId),
+      getMySessionSignup(offering.id, personId),
+      getMyPicks(offering.id, personId),
+      listSessionTimes(offering.id),
+      getKnownForInterest(offering.id, personId),
+      getInterestAggregate(offering.id),
+      listOfferingDocuments(offering.id),
+      isDocumentCommentReader(personId),
+      countPublishedFaqItems(offering.id),
+      threadCounts(offering.id),
+    ])
   // The committee answers comments on the documents: how many wait on it, per document.
   const unanswered = isCommittee ? await unansweredDocumentThreads(offering.id) : null
   // The committee's link to its page says how many want an online session.
@@ -44,6 +47,10 @@ export default defineEventHandler(async (event) => {
     sessionTimes: memberView(sessionTimes),
     sessionOpen: sessionSignupOpen(offering.status, preview),
     ...(sessionSignups ? { committee: { sessionSignups: sessionSignups.length } } : {}),
+    // The FAQ and Spørsmål og svar cards under the deck: published items, threads everyone
+    // sees, and for the committee the threads from every place that wait on it.
+    faq: { items: faqItems },
+    questions: { shared: counts.shared, ...(isCommittee ? { waiting: counts.waiting } : {}) },
     lastTime: known.lastTime,
     holdings: known.holdings.map((h) => h.name),
     aggregate,
