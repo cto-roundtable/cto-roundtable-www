@@ -396,17 +396,26 @@ const casesChildren = computed<NavSub[] | undefined>(() => {
   ]
 })
 
-// Under CTORI 4, for the committee only: the offering as members see it, and the
-// committee's page (who wants a session, every answer; Snorre 2026-11-12).
+// Under CTORI 4, for every member: the offering as members see it, its FAQ and its
+// questions (Snorre 2026-12-04). The committee also gets its page (who wants a session,
+// every answer; 2026-11-12) and its question inbox.
 const investChildren = computed<NavSub[] | undefined>(() => {
   const offering = session.value.investOffering
-  if (!offering || !session.value.isCommittee) return undefined
+  if (!offering) return undefined
   const base = `/member/invest/${offering.slug}`
-  const committee = `${base}/komite`
-  return [
-    { to: base, key: 'nav.investMember', active: route.path.startsWith(base) && !route.path.startsWith(committee) },
-    { to: committee, key: 'nav.investCommittee', active: route.path.startsWith(committee) },
+  const p = route.path.replace(/\/$/, '')
+  const items: NavSub[] = [
+    { to: base, key: 'nav.investMember', active: p === base || p.startsWith(`${base}/dokument`) },
+    { to: `${base}/faq`, key: 'nav.investFaq', active: p === `${base}/faq` },
+    { to: `${base}/sporsmal`, key: 'nav.investQuestions', active: p === `${base}/sporsmal` },
   ]
+  if (session.value.isCommittee) {
+    items.push(
+      { to: `${base}/komite`, key: 'nav.investCommittee', active: p === `${base}/komite` },
+      { to: `${base}/komite/sporsmal`, key: 'nav.investCommitteeQuestions', active: p === `${base}/komite/sporsmal` },
+    )
+  }
+  return items
 })
 
 // Sub-menus start folded (Snorre, 2026-10-30). The chevron opens and closes one; it

@@ -10,36 +10,8 @@
         <p class="intro">{{ t('invest.intro') }}</p>
       </header>
 
-      <!-- First thing on the page: ask for an online session, apart from the answer below
-           (2026-11-11), and tick the committee's candidate times (2026-11-25). #nettmote. -->
-      <InvestSessionSignup
-        :slug="data.offering.slug"
-        :open="data.sessionOpen"
-        :initial="data.session"
-        :times="data.sessionTimes"
-        @changed="refreshCommittee"
-      />
-
-      <v-alert v-if="data.preview" type="info" variant="outlined" class="mb-6 text-left">
-        {{ t('invest.preview') }}
-      </v-alert>
-
-      <!-- The committee's own page: who wants a session, every answer and the totals -->
-      <NuxtLink
-        v-if="data.committee"
-        :to="`/member/invest/${data.offering.slug}/komite`"
-        class="committee-link mb-6"
-      >
-        <v-icon color="white" size="20">mdi-account-group-outline</v-icon>
-        <span class="flex-grow-1">
-          <span class="font-weight-bold" style="color: #fff;">{{ t('invest.committee.link') }}</span>
-          <span class="committee-link-sub">{{ t('invest.committee.linkSub', { n: data.committee.sessionSignups }) }}</span>
-        </span>
-        <v-icon color="white" size="20">mdi-chevron-right</v-icon>
-      </NuxtLink>
-
-      <!-- The deck and any other documents, behind login -->
-      <section v-if="data.documents.length" class="mb-8">
+      <!-- The deck and any other documents, behind login: first on the page (Snorre 2026-12-04) -->
+      <section v-if="data.documents.length" class="mb-3">
         <NuxtLink
           v-for="d in data.documents"
           :key="d.key"
@@ -57,6 +29,45 @@
           <span class="doc-card-cta">{{ d.key === 'deck' ? t('invest.documents.openDeck') : t('invest.documents.open') }}</span>
         </NuxtLink>
       </section>
+
+      <!-- Right under the deck: the FAQ and the questions (Snorre 2026-12-04). The committee's
+           pages are in the menu, not here. -->
+      <section class="qa-cards mb-8">
+        <NuxtLink :to="`/member/invest/${data.offering.slug}/faq`" class="doc-card">
+          <v-icon color="white" size="22">mdi-book-open-variant</v-icon>
+          <div class="flex-grow-1">
+            <p class="font-weight-bold mb-0" style="color: #fff;">{{ t('invest.cards.faqTitle') }}</p>
+            <p class="mb-0" style="color: #aaa; font-size: 13px;">
+              {{ data.faq.items ? t('invest.cards.faqSub', { n: data.faq.items }) : t('invest.cards.faqEmpty') }}
+            </p>
+          </div>
+          <v-icon color="white" size="20">mdi-chevron-right</v-icon>
+        </NuxtLink>
+        <NuxtLink :to="`/member/invest/${data.offering.slug}/sporsmal`" class="doc-card">
+          <v-icon color="white" size="22">mdi-forum-outline</v-icon>
+          <div class="flex-grow-1">
+            <p class="font-weight-bold mb-0" style="color: #fff;">{{ t('invest.cards.questionsTitle') }}</p>
+            <p class="mb-0" style="color: #aaa; font-size: 13px;">
+              {{ t('invest.cards.questionsSub', { n: data.questions.shared }) }}
+              <span v-if="data.questions.waiting" class="unanswered">· {{ t('invest.cards.questionsWaiting', { n: data.questions.waiting }) }}</span>
+            </p>
+          </div>
+          <v-icon color="white" size="20">mdi-chevron-right</v-icon>
+        </NuxtLink>
+      </section>
+
+      <!-- Ask for an online session, apart from the answer below
+           (2026-11-11), and tick the committee's candidate times (2026-11-25). #nettmote. -->
+      <InvestSessionSignup
+        :slug="data.offering.slug"
+        :open="data.sessionOpen"
+        :initial="data.session"
+        :times="data.sessionTimes"
+      />
+
+      <v-alert v-if="data.preview" type="info" variant="outlined" class="mb-6 text-left">
+        {{ t('invest.preview') }}
+      </v-alert>
 
       <section class="mb-8">
         <h2 class="section-title">{{ t('invest.facts.heading') }}</h2>
@@ -206,12 +217,6 @@
         </v-card>
       </section>
 
-      <!-- The committee only: the list of who wants the session moved to the committee page -->
-      <p v-if="data.committee" class="last-time">
-        <NuxtLink :to="`/member/invest/${data.offering.slug}/komite`" class="inline-link">
-          {{ t('invest.committee.bottomLink', { n: data.committee.sessionSignups }) }}
-        </NuxtLink>
-      </p>
     </template>
   </div>
 </template>
@@ -259,6 +264,9 @@ interface InvestPage {
   aggregate: { yes: number; maybe: number; yesNok: number } | null
   // unanswered: comments waiting on the committee (committee only)
   documents: { key: string; title: string; version: number; publishedAt: string; unanswered?: number }[]
+  // Published FAQ items, and threads every member sees (the committee: also how many wait on it)
+  faq: { items: number }
+  questions: { shared: number; waiting?: number }
 }
 
 const { t, te } = useI18n()
@@ -374,17 +382,6 @@ async function load() {
   }
 }
 
-// A sign-up changed: the committee's count may now include (or lose) the caller.
-async function refreshCommittee() {
-  if (!data.value?.committee) return
-  try {
-    const page = await $fetch<InvestPage>(`/api/member/invest/${data.value.offering.slug}`)
-    data.value.committee = page.committee
-  } catch {
-    // The count stays as it was; a reload shows the new state.
-  }
-}
-
 function toSession() {
   document.getElementById('nettmote')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
@@ -468,24 +465,15 @@ watchEffect(() => {
 .inline-link:hover {
   color: #fff;
 }
-.committee-link {
-  display: flex;
-  align-items: center;
+.qa-cards {
+  display: grid;
+  grid-template-columns: 1fr;
   gap: 12px;
-  padding: 12px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 4px;
-  text-decoration: none;
-  font-size: 14px;
-  line-height: 1.4;
 }
-.committee-link:hover {
-  border-color: rgba(255, 255, 255, 0.6);
-}
-.committee-link-sub {
-  display: block;
-  color: #aaa;
-  font-size: 13px;
+@media (min-width: 700px) {
+  .qa-cards {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 .doc-card {
   display: flex;
@@ -502,6 +490,9 @@ watchEffect(() => {
 @media (max-width: 599px) {
   .doc-card {
     flex-wrap: wrap;
+  }
+  .qa-cards .doc-card {
+    flex-wrap: nowrap;
   }
   .doc-card .flex-grow-1 {
     flex-basis: calc(100% - 40px);

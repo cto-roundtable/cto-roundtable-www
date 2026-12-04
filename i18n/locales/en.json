@@ -29,7 +29,10 @@
     "collapse": "Hide the {item} submenu",
     "generalMeeting": "General meeting",
     "admission": "Admission",
-    "swedenAdmission": "Sweden admission"
+    "swedenAdmission": "Sweden admission",
+    "investFaq": "FAQ",
+    "investQuestions": "Questions and answers",
+    "investCommitteeQuestions": "Questions (committee)"
   },
   "layout": {
     "signedInAs": "Signed in as",
@@ -1220,6 +1223,136 @@
         "helpLine": "Wants to help: {text}",
         "updatedLine": "Updated {date}"
       }
+    },
+    "cards": {
+      "faqTitle": "FAQ",
+      "faqSub": "{n} questions and answers",
+      "faqEmpty": "Coming soon",
+      "questionsTitle": "Questions and answers",
+      "questionsSub": "{n} shared with everyone",
+      "questionsWaiting": "{n} waiting for the committee"
+    },
+    "faq": {
+      "title": "FAQ",
+      "intro": "Answers to what members have asked about {name}: in the online meetings, on Slack and here in the portal. Tap a question to see the answer.",
+      "missing": "Something missing? Ask about a point, or {link}.",
+      "missingLink": "ask a question of your own",
+      "empty": "No questions and answers yet.",
+      "askAbout": "Ask about this",
+      "threads": "{n} question here | {n} questions here",
+      "threadsHeading": "Questions about this point",
+      "expandAll": "Open all",
+      "collapseAll": "Close all",
+      "draftChip": "Draft",
+      "retiredChip": "Retired",
+      "errors": {
+        "section": "Write a section.",
+        "question": "Write the question.",
+        "answer": "Write the answer.",
+        "tooLong": "The text is too long.",
+        "status": "Unknown status.",
+        "origin": "The source is not valid.",
+        "move": "It cannot move there."
+      }
+    },
+    "questions": {
+      "title": "Questions and answers",
+      "intro": "Ask the committee about {name}. You choose who sees it: the committee only, or every member. What is shared with everyone is below, with the answer, and good answers go into the FAQ.",
+      "askHeading": "Ask a question",
+      "askLabel": "Your question",
+      "submit": "Send",
+      "sent": "Sent. The committee answers, and the answer shows up here.",
+      "sharedHeading": "Shared with everyone",
+      "sharedEmpty": "No questions shared with everyone yet.",
+      "mineHeading": "Your questions",
+      "mineEmpty": "You have not asked anything yet.",
+      "seeFaq": "See the FAQ",
+      "inFaq": "In the FAQ",
+      "committee": "The committee",
+      "answerLabel": "Answer",
+      "status": {
+        "waiting": "Waiting for an answer",
+        "answered": "Answered",
+        "shared": "Shared",
+        "faq": "In the FAQ",
+        "withdrawn": "Withdrawn"
+      },
+      "place": {
+        "deck": "The deck",
+        "deckSlide": "The deck, slide {n}",
+        "doc": "{name}",
+        "docSlide": "{name}, page {n}",
+        "faq": "FAQ: {question}",
+        "general": "General"
+      },
+      "deckLine": "No questions shared with everyone yet | {n} question shared with everyone | {n} questions shared with everyone",
+      "deckLink": "See questions and answers",
+      "askDeck": "Ask about the deck",
+      "askDeckTitle": "Question about the deck",
+      "errors": {
+        "faqItem": "That point is no longer in the FAQ."
+      }
+    },
+    "inbox": {
+      "title": "Questions: the committee",
+      "intro": "Every question about {name}, from the deck, the FAQ and Questions and answers, with names. Answer privately or for everyone, and put good answers in the FAQ.",
+      "tabQuestions": "Questions",
+      "tabFaq": "FAQ",
+      "filter": {
+        "waiting": "Waiting for an answer",
+        "all": "All",
+        "shared": "Shared",
+        "faq": "In the FAQ"
+      },
+      "empty": "No questions here.",
+      "visibleTo": {
+        "committee": "Only the committee sees the question",
+        "all": "Every member sees the question"
+      },
+      "replyPrivate": "Private",
+      "replyAll": "For everyone",
+      "replyHint": {
+        "private": "Only the person who asked sees the answer.",
+        "all": "Every member sees the answer and the question (without the name if the question was to the committee)."
+      },
+      "promote": "Put in the FAQ",
+      "promoteTitle": "Put in the FAQ",
+      "promoteIntro": "The question and the latest answer are filled in. Rewrite them so they work for everyone, without names.",
+      "section": "Section",
+      "newSection": "New section",
+      "newSectionName": "Name of the new section",
+      "question": "Question",
+      "answer": "Answer",
+      "answerHint": "Blank line = new paragraph, a line starting with \"- \" = bullet, **bold**.",
+      "publish": "Publish",
+      "saveDraft": "Save as draft",
+      "cancel": "Cancel",
+      "save": "Save",
+      "promoted": "Put in the FAQ.",
+      "faqIntro": "The order here is the order members see. Drafts and retired points are seen by the committee only.",
+      "newItem": "New point",
+      "edit": "Edit",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "setPublished": "Publish",
+      "setDraft": "Make draft",
+      "setRetired": "Retire from the FAQ",
+      "origin": "Source",
+      "originKind": {
+        "meeting": "Meeting",
+        "slack": "Slack",
+        "thread": "Question in the portal",
+        "document": "Document"
+      },
+      "threadsOn": "No questions | {n} question | {n} questions",
+      "waitingOn": "{n} waiting",
+      "status": {
+        "draft": "Draft",
+        "published": "Published",
+        "retired": "Retired"
+      },
+      "openThread": "See the thread",
+      "waitingBadge": "{n} waiting"
     }
   },
   "consent": {

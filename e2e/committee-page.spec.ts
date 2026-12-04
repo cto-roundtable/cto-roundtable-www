@@ -202,7 +202,7 @@ test('the committee sees who signed up and every answer, with the totals', async
              coalesce(sum(amount_nok) FILTER (WHERE phase = 'interest' AND interest_level = 'yes'), 0)::bigint AS yes_nok
       FROM invest_subscriptions WHERE offering_id = ${offeringId}`) as any[]
     expect(body.totals).toEqual({ yes: c.yes, yesNok: Number(c.yes_nok), maybe: c.maybe, no: c.no })
-    // The offering page only says how many, for the link.
+    // The offering page only says how many.
     const page = await (await api.get(`/api/member/invest/${SLUG}`)).json()
     expect(page.committee.sessionSignups).toBe(body.sessionSignups.length)
     expect(page.sessionSignups).toBeUndefined()
@@ -214,17 +214,21 @@ test('the committee sees who signed up and every answer, with the totals', async
     ['phone', PHONE],
   ] as const) {
     const { page, errors, close } = await view(browser, 'committee-board', size)
-    // From the offering page: the link near the top, and the one line where the list was.
+    // The committee's page is in the menu, not on the offering page (Snorre 2026-12-04): the
+    // offering page starts with the deck, then the FAQ and question cards.
     await page.goto(`/member/invest/${SLUG}`)
-    const link = page.locator('.committee-link')
-    await expect(link).toContainText('Komitésiden', { timeout: 20_000 })
+    await expect(page.locator('.qa-cards')).toBeVisible({ timeout: 20_000 })
+    await expect(page.locator('.committee-link')).toHaveCount(0)
+    await expect(page.getByText(/Se listen på komitésiden/)).toHaveCount(0)
     await expect(page.locator('#invest-session-list')).toHaveCount(0)
-    await expect(page.getByText(/Se listen på komitésiden/)).toBeVisible()
     if (label === 'desktop') {
       // The left menu: a sub-item under CTORI 4, for the committee.
-      await expect(page.locator('.nav-sub', { hasText: 'Komitésiden' })).toBeVisible()
+      const link = page.locator('.nav-sub', { hasText: 'Komitésiden' })
+      await expect(link).toBeVisible()
+      await link.click()
+    } else {
+      await page.goto(`/member/invest/${SLUG}/komite`)
     }
-    await link.click()
     await expect(page).toHaveURL(new RegExp(`/member/invest/${SLUG}/komite$`))
 
     const list = page.locator('#invest-session-list')

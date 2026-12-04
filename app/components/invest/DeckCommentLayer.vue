@@ -43,7 +43,7 @@
         </div>
       </form>
 
-      <!-- A thread: from its marker, or from the list. -->
+      <!-- A thread: from its marker, or from a link (?thread=). -->
       <template v-else-if="thread">
         <div class="d-flex align-center flex-wrap mb-1" style="gap: 8px;">
           <span class="kind-tag" :class="`kind-${thread.kind}`">{{ t(`invest.comments.kind.${thread.kind}`) }}</span>
@@ -161,9 +161,12 @@ let ready = false
 const thread = computed(() =>
   panel.value?.kind === 'thread' ? (threads.value.find((th) => th.id === (panel.value as any).id) ?? null) : null,
 )
-const panelTitle = computed(() =>
-  panel.value?.kind === 'new' ? t('invest.comments.inline.newTitle') : t('invest.comments.heading'),
-)
+const panelTitle = computed(() => {
+  if (panel.value?.kind !== 'new') return t('invest.comments.heading')
+  return panel.value.draft.slide === null && panel.value.draft.anchor === null
+    ? t('invest.questions.askDeckTitle')
+    : t('invest.comments.inline.newTitle')
+})
 const visibilityHint = computed(() => {
   if (visibility.value === 'committee') return t('invest.comments.visibilityHint.committee')
   return publicShowsAuthor.value
@@ -360,7 +363,13 @@ function reply() {
   })
 }
 
-defineExpose({ onFrame, open })
+/** "Spør om presentasjonen": a question on the deck as a whole (no slide, no anchor). */
+function askWhole() {
+  kind.value = 'question'
+  openNew({ anchor: null, slide: null, quote: null, target: null })
+}
+
+defineExpose({ onFrame, open, askWhole })
 </script>
 
 <style scoped>

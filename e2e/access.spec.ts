@@ -37,6 +37,9 @@ const PROBES = [
   // investComments.ts). Who may read them depends on the offering's status on the branch.
   '/api/member/invest/ctori-4',
   '/api/member/invest/ctori-4/documents/deck/comments',
+  // Its FAQ and every question thread (hq 054; server/utils/investFaq.ts, investComments.ts).
+  '/api/member/invest/ctori-4/faq',
+  '/api/member/invest/ctori-4/questions',
   // The committee's page for it (server/utils/investCommittee.ts): current-komite only.
   '/api/member/invest/ctori-4/komite',
 ]
@@ -320,6 +323,9 @@ for (const spec of PERSONAS) {
     expect
       .soft(s('/api/member/invest/ctori-4/documents/deck/comments'), `${p.key} ctori-4 deck comments`)
       .toBe(retired ? 403 : seesCtori4 && ctori4.hasDeck ? 200 : 404)
+    // Its FAQ and questions: whoever sees the offering (what each gets is ctori-faq.spec.ts).
+    for (const path of ['/api/member/invest/ctori-4/faq', '/api/member/invest/ctori-4/questions'])
+      expect.soft(s(path), `${p.key} ${path}`).toBe(retired ? 403 : seesCtori4 ? 200 : 404)
     // Its committee page: the committee only, never the board alone; the same 404 otherwise.
     expect
       .soft(s('/api/member/invest/ctori-4/komite'), `${p.key} ctori-4 committee page`)
