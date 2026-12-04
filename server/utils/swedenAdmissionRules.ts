@@ -10,10 +10,12 @@
  *   threshold  at least two-thirds yes: yes / (yes + no) >= 2/3 of the votes cast, blank
  *              not cast. voteRules preset 'two_thirds', so there is no tie and no lot.
  *   note       every ballot may carry a free-text note, stored on the anonymous half.
- * Snorre 2026-12-01 (the five open questions of www #114, "all recommended"):
- *   quorum     at least SWEDEN_QUORUM (4) ballots cast, yes, no or blank, or the vote does
- *              not decide.
- *   no decision (below the quorum, or nobody voted yes or no) leaves the application
+ * Snorre 2026-12-01 (the five open questions of www #114, "all recommended"), as changed
+ * by Snorre 2026-12-04 ("if only one say yes, that is 100% yes, so he gets something at
+ * least"):
+ *   quorum     none beyond one ballot (SWEDEN_QUORUM = 1): the 2/3 is of the yes and no
+ *              that were cast, however few. One yes and no no passes. (12-01 had 4.)
+ *   no decision (nobody voted yes or no: only blanks, or nobody at all) leaves the application
  *              PENDING: it is not rejected, and the managers can start a new vote on it.
  *              Stored as result 'no_votes' (hq 050's CHECK), with the counts beside it.
  *
@@ -28,8 +30,11 @@ export const SWEDEN_ADMISSION_GROUP = 'roundtable-sweden'
 /** At least 2/3 of yes + no, blank not cast, secret ballot. A 2/3 rule cannot tie. */
 export const SWEDEN_ADMISSION_RULES = rulesFor('two_thirds', 'yes+no', 'secret')
 
-/** A vote decides only when at least this many ballots were cast (yes, no or blank). */
-export const SWEDEN_QUORUM = 4
+/**
+ * A vote decides only when at least this many ballots were cast (yes, no or blank).
+ * 1 since Snorre 2026-12-04: no minimum turnout, one yes alone is 100 % yes.
+ */
+export const SWEDEN_QUORUM = 1
 
 /** The longest note a ballot may carry (hq 051 CHECK). */
 export const NOTE_MAX = 2000

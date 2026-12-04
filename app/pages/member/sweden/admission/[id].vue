@@ -179,7 +179,7 @@ interface Vote {
 const NOTE_MAX = 2000
 
 const { t } = useI18n()
-// A Sweden vote that did not decide (below the quorum, or no yes or no) is "no decision",
+// A Sweden vote that did not decide (nobody voted yes or no) is "no decision",
 // and the application stays open: not Norway's "not admitted, no votes cast".
 const outcomeLabel = (o: string) =>
   o === 'no_votes' ? t('swedenAdmission.outcome.noDecision') : t(`admission.outcome.${o}`)
