@@ -5,15 +5,15 @@ import { anonymous, apiAs, db } from './support/meeting'
 // on the e2e branch. The Sweden managers (not styret) start a vote on a pending Sweden
 // application; the voters on Sweden's explicit list vote yes/no/blank with an optional
 // note; nobody sees a tally or a note while it runs; at close the rule is at least 2/3 of
-// yes + no with at least 4 ballots (yes, no or blank; Snorre 2026-12-01), below that the
-// application stays pending, and the managers read the notes with their choice and
-// without an author.
+// yes + no, however few vote (Snorre 2026-12-04: one yes alone is 100 % yes); if nobody
+// votes yes or no the application stays pending, and the managers read the notes with
+// their choice and without an author.
 // Styret sees nothing of it, and Norway's admission routes cannot touch a Sweden vote.
 //
 // The branch's Sweden list is replaced for the run (every current admission_roles row for
 // roundtable-sweden is ended, on the BRANCH only): manager = the Sweden-only persona;
 // voters = the Sweden-only persona, a Norwegian member (like Snorre, who votes from the
-// Norwegian portal), a CTORI 3 and a CTORI 2 investor (four: the quorum). The board and
+// Norwegian portal), a CTORI 3 and a CTORI 2 investor (four). The board and
 // the committee are on no list.
 //
 // Needs the Sweden flag ON on the preview server (NUXT_ADMISSIONS_SWEDEN_ENABLED=true,
@@ -101,14 +101,15 @@ test('only a manager starts a vote, styret cannot, and only once per application
       403,
     )
   }
-  // Fewer active voters than the quorum: such a vote could never decide, so it is refused.
-  const invest2 = api['invest-2']!.persona.personId
-  await db()`UPDATE admission_roles SET valid_to = NOW() WHERE group_id = ${sweden} AND person_id = ${invest2} AND role = 'voter' AND valid_to IS NULL`
+  // Nobody on the voter list: such a vote could never decide, so it is refused.
+  const ended =
+    await db()`UPDATE admission_roles SET valid_to = NOW() WHERE group_id = ${sweden} AND role = 'voter' AND valid_to IS NULL RETURNING person_id`
   await json(
     await api.sweden!.post('/api/member/sweden/admission/votes', { data: { joinRequestId: cand.a.joinRequestId } }),
     409,
   )
-  await db()`INSERT INTO admission_roles (group_id, person_id, role, note) VALUES (${sweden}, ${invest2}, 'voter', 'e2e')`
+  for (const r of ended)
+    await db()`INSERT INTO admission_roles (group_id, person_id, role, note) VALUES (${sweden}, ${r.person_id}, 'voter', 'e2e')`
   const res = await json(
     await api.sweden!.post('/api/member/sweden/admission/votes', {
       data: { joinRequestId: cand.a.joinRequestId, days: 7, note: 'E2E: met at the first evening.' },
@@ -166,7 +167,7 @@ test('a manager closes it: 2 yes 1 no 1 blank (4 ballots) is two-thirds, passed;
   await json(await api.member!.post(`${url}/close`), 403)
   const closed = await json(await api.sweden!.post(`${url}/close`))
   expect(closed.state).toBe('closed')
-  expect(closed.result).toMatchObject({ yes: 2, no: 1, blank: 1, outcome: 'passed', needed: 2, quorum: 4 })
+  expect(closed.result).toMatchObject({ yes: 2, no: 1, blank: 1, outcome: 'passed', needed: 2, quorum: 1 })
   expect(closed.manager.notes).toHaveLength(2)
   for (const n of closed.manager.notes) expect(Object.keys(n).sort()).toEqual(['choice', 'note'])
   expect(closed.manager.notes).toContainEqual({ choice: 'no', note: 'E2E note: too early.' })
@@ -200,15 +201,15 @@ test('1 yes 2 no 1 blank is below two-thirds (no tie, no lot): failed, the appli
   await json(await api.sweden!.post(`${url}/ballot`, { data: { choice: 'yes' } }), 409)
 })
 
-test('below the quorum (2 ballots) nothing is decided: the application stays pending, and a new vote can start', async () => {
+test('only blanks decide nothing: the application stays pending, and a new vote can start', async () => {
   const res = await json(
     await api.sweden!.post('/api/member/sweden/admission/votes', { data: { joinRequestId: cand.d.joinRequestId } }),
   )
   const url = `/api/member/sweden/admission/votes/${res.id}`
-  await json(await api.member!.post(`${url}/ballot`, { data: { choice: 'yes' } }))
-  await json(await api['invest-3']!.post(`${url}/ballot`, { data: { choice: 'yes' } }))
+  await json(await api.member!.post(`${url}/ballot`, { data: { choice: 'blank' } }))
+  await json(await api['invest-3']!.post(`${url}/ballot`, { data: { choice: 'blank' } }))
   const closed = await json(await api.sweden!.post(`${url}/close`))
-  expect(closed.result).toMatchObject({ yes: 2, no: 0, blank: 0, outcome: 'no_votes', needed: null, quorum: 4 })
+  expect(closed.result).toMatchObject({ yes: 0, no: 0, blank: 2, outcome: 'no_votes', needed: null, quorum: 1 })
   const [jr] = await db()`SELECT status, resolved_at FROM join_requests WHERE id = ${cand.d.joinRequestId}`
   expect(jr).toMatchObject({ status: 'pending', resolved_at: null })
   const list = await json(await api.sweden!.get('/api/member/sweden/admission'))

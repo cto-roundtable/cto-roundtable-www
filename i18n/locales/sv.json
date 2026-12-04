@@ -1550,7 +1550,7 @@
       "note": "Din anteckning till de som röstar",
       "noteHint": "De som röstar ser detta tillsammans med namn, LinkedIn och varför de vill gå med.",
       "window": "Omröstningen pågår i",
-      "rule": "Sluten omröstning bland de {n} på listan. Godkänd med minst två tredjedelar ja av de avgivna rösterna (blankt räknas inte som avgivet). Minst 4 måste rösta (ja, nej eller blankt), annars avgör omröstningen ingenting och ansökan förblir öppen. Var och en kan lägga till en anteckning, som bara de ansvariga läser, utan namn, när omröstningen är stängd. Inget postas i Slack eller skickas med e-post härifrån.",
+      "rule": "Sluten omröstning bland de {n} på listan. Godkänd med minst två tredjedelar ja av de avgivna rösterna (blankt räknas inte som avgivet). Hur få som än röstar avgörs den av de ja och nej som avgetts: ett ja och inget nej är godkänt. Röstar ingen ja eller nej avgör omröstningen ingenting och ansökan förblir öppen. Var och en kan lägga till en anteckning, som bara de ansvariga läser, utan namn, när omröstningen är stängd. Inget postas i Slack eller skickas med e-post härifrån.",
       "confirm": "Starta omröstningen"
     },
     "vote": {
@@ -1569,13 +1569,13 @@
       "whyJoin": "Varför de vill gå med",
       "startedBy": "Startad av {name}, {date}",
       "howTitle": "Så avgörs det",
-      "how": "Godkänd med minst två tredjedelar ja av de avgivna rösterna; en blank röst räknas inte som avgiven. Minst 4 måste rösta (ja, nej eller blankt), annars avgör omröstningen ingenting och ansökan förblir öppen. Ingen ser hur det går medan den pågår, bara hur många som har röstat. Resultatet visas när den stänger.",
+      "how": "Godkänd med minst två tredjedelar ja av de avgivna rösterna; en blank röst räknas inte som avgiven. Hur få som än röstar avgörs den av de ja och nej som avgetts: ett ja och inget nej är godkänt. Röstar ingen ja eller nej avgör omröstningen ingenting och ansökan förblir öppen. Ingen ser hur det går medan den pågår, bara hur många som har röstat. Resultatet visas när den stänger.",
       "cancelled": "Den här omröstningen ställdes in. Inget räknades."
     },
     "result": {
       "needed": "Minst {n} ja behövs (två tredjedelar).",
       "nextPassed": "Ansökan är godkänd. De ansvariga lägger till personen som medlem.",
-      "noDecision": "Färre än {n} röstade, eller ingen röstade ja eller nej, så omröstningen avgjorde ingenting. Ansökan förblir öppen, och de ansvariga kan starta en ny omröstning."
+      "noDecision": "Ingen röstade ja eller nej, så omröstningen avgjorde ingenting. Ansökan förblir öppen, och de ansvariga kan starta en ny omröstning."
     },
     "errors": {
       "notFound": "Den här omröstningen finns inte, eller så står du inte på listan.",

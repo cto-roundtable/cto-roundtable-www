@@ -49,28 +49,27 @@ describe('the rule', () => {
   })
 })
 
-describe('counting, with the six founding voters (Snorre 2026-12-01: quorum 4, 2/3 of yes + no)', () => {
-  // [yes, no, blank, outcome, needed]; 'no_votes' = no decision (below the quorum, or no yes or no)
+describe('counting, with the six founding voters (Snorre 2026-12-04: no minimum turnout, 2/3 of yes + no)', () => {
+  // [yes, no, blank, outcome, needed]; 'no_votes' = no decision (nobody voted yes or no)
   const cases: [number, number, number, string, number | null][] = [
     [6, 0, 0, 'passed', 4],
     [4, 2, 0, 'passed', 4], // exactly 2/3 passes ("at least")
     [3, 2, 1, 'failed', 4], // 60 %
     [4, 1, 1, 'passed', 4],
-    [2, 1, 3, 'passed', 2], // blanks are not cast for the 2/3, but they count for the quorum
-    [3, 1, 0, 'passed', 3], // exactly the quorum
+    [2, 1, 3, 'passed', 2], // blanks are not cast for the 2/3
     [2, 2, 0, 'failed', 3], // equal is not a tie here, it is below 2/3
     [3, 3, 0, 'failed', 4],
-    [1, 0, 5, 'passed', 1], // quorum met by blanks: one yes against no no passes
     [0, 6, 0, 'failed', 4],
-    // Below the quorum: no decision, whatever the yes and no say.
-    [3, 0, 0, 'no_votes', null],
-    [2, 1, 0, 'no_votes', null],
-    [1, 1, 0, 'no_votes', null],
-    [0, 3, 0, 'no_votes', null],
-    [1, 0, 2, 'no_votes', null],
-    // Quorum met, but nobody voted yes or no.
+    // Snorre 2026-12-04: "if only one say yes, that is 100% yes". Few ballots still decide.
+    [1, 0, 0, 'passed', 1],
+    [1, 0, 2, 'passed', 1],
+    [2, 0, 0, 'passed', 2],
+    [2, 1, 0, 'passed', 2],
+    [1, 1, 0, 'failed', 2],
+    [0, 1, 0, 'failed', 1],
+    // Nobody voted yes or no: no decision, the application stays pending.
     [0, 0, 6, 'no_votes', null],
-    [0, 0, 4, 'no_votes', null],
+    [0, 0, 1, 'no_votes', null],
     [0, 0, 0, 'no_votes', null],
   ]
   for (const [yes, no, blank, outcome, needed] of cases) {
@@ -80,27 +79,26 @@ describe('counting, with the six founding voters (Snorre 2026-12-01: quorum 4, 2
       assert.equal(decision.outcome, outcome)
       assert.equal(decision.needed, needed)
       assert.equal(turnout, yes + no + blank)
-      assert.equal(quorumMet, yes + no + blank >= 4)
+      assert.equal(quorumMet, yes + no + blank >= 1)
     })
   }
-  test('the quorum is 4 ballots, yes, no or blank', () => {
-    assert.equal(SWEDEN_QUORUM, 4)
-    assert.equal(quorumReached(3), false)
-    assert.equal(quorumReached(4), true)
-    assert.equal(quorumReached(6), true)
+  test('there is no minimum turnout: one ballot is enough', () => {
+    assert.equal(SWEDEN_QUORUM, 1)
     assert.equal(quorumReached(0), false)
+    assert.equal(quorumReached(1), true)
+    assert.equal(quorumReached(6), true)
   })
   test('two-thirds, not 66 %: 33 yes and 17 no (66.0 %) fails, 34 and 17 passes', () => {
     assert.equal(run(33, 17, 0, 50).decision.outcome, 'failed')
     assert.equal(run(34, 17, 0, 51).decision.outcome, 'passed')
   })
-  test('never a tie; with the quorum met, passes exactly at 2/3 of yes + no, up to 60', () => {
+  test('never a tie; whenever anyone voted yes or no, passes exactly at 2/3 of yes + no, up to 60', () => {
     for (let yes = 0; yes <= 30; yes++)
       for (let no = 0; no <= 30; no++)
         for (const blank of [0, 1, 4]) {
           const { decision } = run(yes, no, blank, 70)
           assert.notEqual(decision.outcome, 'tie')
-          const decides = yes + no + blank >= 4 && yes + no > 0
+          const decides = yes + no > 0
           if (!decides) assert.equal(decision.outcome, 'no_votes', `${yes}/${no}/${blank}`)
           else assert.equal(decision.outcome === 'passed', 3 * yes >= 2 * (yes + no), `${yes}/${no}/${blank}`)
         }
@@ -116,8 +114,9 @@ describe('the application after a Sweden vote', () => {
     assert.equal(swedenJoinRequestStatusAfter('failed'), 'rejected')
     assert.equal(swedenJoinRequestStatusAfter('no_votes'), 'pending')
   })
-  test('end to end: 3 ballots leave it pending, 4 decide', () => {
-    assert.equal(swedenJoinRequestStatusAfter(run(3, 0, 0).decision.outcome), 'pending')
+  test('end to end: one yes is accepted, only blanks stay pending', () => {
+    assert.equal(swedenJoinRequestStatusAfter(run(1, 0, 0).decision.outcome), 'accepted')
+    assert.equal(swedenJoinRequestStatusAfter(run(0, 0, 3).decision.outcome), 'pending')
     assert.equal(swedenJoinRequestStatusAfter(run(3, 0, 1).decision.outcome), 'accepted')
     assert.equal(swedenJoinRequestStatusAfter(run(1, 2, 1).decision.outcome), 'rejected')
   })
@@ -129,10 +128,13 @@ describe('the application after a Sweden vote', () => {
     assert.match(src, /swedenJoinRequestStatusAfter\(decision\.outcome\)/)
     assert.doesNotMatch(src, /[^n]joinRequestStatusAfter\(/)
   })
-  test('the page texts say the same quorum as the code', () => {
+  test('the page texts claim no minimum turnout, and say one yes is enough', () => {
     for (const lang of ['nb', 'en', 'sv']) {
       const t = JSON.parse(readFileSync(`i18n/locales/${lang}.json`, 'utf8')).swedenAdmission
-      for (const text of [t.start.rule, t.vote.how]) assert.match(text, new RegExp(`\\b${SWEDEN_QUORUM}\\b`), lang)
+      for (const text of [t.start.rule, t.vote.how, t.result.noDecision])
+        assert.doesNotMatch(text, /\b(at least|minst) \d+ (must|må|måste)/i, lang)
+      assert.doesNotMatch(t.result.noDecision, /\{n\}/, lang)
+      for (const text of [t.start.rule, t.vote.how]) assert.match(text, /\b(one yes|ett ja)\b/i, lang)
     }
   })
 })
