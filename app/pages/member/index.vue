@@ -8,7 +8,7 @@
     </header>
 
     <!-- The open CTORI offering, until the member has answered (/member/invest) -->
-    <InvestOfferingBanner v-if="session.access !== 'retired'" />
+    <InvestOfferingBanner />
 
     <!-- Open deal votes the member has not voted in yet (/member/caser) -->
     <DealsOpenVoteBanner v-if="session.access !== 'retired'" />
