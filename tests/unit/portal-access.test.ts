@@ -59,16 +59,23 @@ describe('portalAccessOf', () => {
 
 describe('levelMayCall', () => {
   const profile = ['/api/member/info', '/api/member/rejoin', '/api/member/visit']
-  const investPart = [
+  // The open CTORI offering: every pensjonist (Snorre 2026-12-04, dc-172 G8).
+  const offering = [
+    '/api/member/invest/current',
+    '/api/member/invest/ctori-4',
+    '/api/member/invest/ctori-4/faq',
+    '/api/member/invest/ctori-4/questions',
+  ]
+  // Cases, votes and investor updates: an SPV member only.
+  const spvPart = [
     '/api/member/default-vote',
     '/api/member/deals',
     '/api/member/deals/open-votes',
     '/api/member/deals/acme/rounds/1/ballot',
-    '/api/member/invest/current',
-    '/api/member/invest/ctori-4',
     '/api/member/updates',
     '/api/member/updates/acme/1',
   ]
+  const investPart = [...offering, ...spvPart]
   const neither = [
     '/api/member/chapter',
     '/api/member/surveys',
@@ -85,6 +92,7 @@ describe('levelMayCall', () => {
     '/api/member/visits',
     '/api/member/dealsx',
     '/api/member/investor',
+    '/api/member/investx',
     '/api/member/updates-all',
     '/api/member/',
   ]
@@ -98,8 +106,8 @@ describe('levelMayCall', () => {
     for (const path of neither) assert.equal(levelMayCall('investor', path), false, path)
   })
 
-  test('retired: their profile and the rejoin application, nothing of the invest part', () => {
-    for (const path of profile) assert.equal(levelMayCall('retired', path), true, path)
-    for (const path of [...investPart, ...neither]) assert.equal(levelMayCall('retired', path), false, path)
+  test('retired: their profile, the rejoin application and the open CTORI offering, no cases, votes or updates', () => {
+    for (const path of [...profile, ...offering]) assert.equal(levelMayCall('retired', path), true, path)
+    for (const path of [...spvPart, ...neither]) assert.equal(levelMayCall('retired', path), false, path)
   })
 })

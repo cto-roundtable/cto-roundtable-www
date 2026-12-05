@@ -270,12 +270,13 @@ const swedenNavItems = [
 // A pensjonist (server/utils/portalAccess.ts) gets a limited portal: the overview (own
 // status, groups, standing vote, and the application to become active again) and
 // sign-in settings. In an SPV (`investor`) also the invest part: Caser, the CTORI
-// offering and investor updates join from the session flags below, like for anyone,
-// and the session never sets them for `retired`. The server refuses every other member
+// offering and investor updates join from the session flags below, like for anyone.
+// `retired` gets the open CTORI offering only (Snorre 2026-12-04); the session never
+// sets the case and update flags for them. The server refuses every other member
 // API to them, so this is only the menu.
 const LIMITED_PAGES: Record<string, string[]> = {
   investor: ['/member/caser', '/member/invest', '/member/updates', '/member/security'],
-  retired: ['/member/security'],
+  retired: ['/member/invest', '/member/security'],
 }
 const limited = computed(() => session.value.access === 'investor' || session.value.access === 'retired')
 const signInNavItem = { to: '/member/security', key: 'nav.signIn', icon: 'mdi-fingerprint', exact: false }

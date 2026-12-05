@@ -136,8 +136,11 @@ existed count as old.
   the nav and a page guard in `layouts/member.vue` only follow. `isBoardMember` and
   `isCommitteeMember` require `active`, so a group left over after retiring grants nothing.
   SPV vote rosters and pipeline digests include `retired` members.
-- `retired`: any other pensjonist who was in a chapter: the overview and Innlogging only,
-  nothing of the invest part (the session never sets its flags).
+- `retired`: any other pensjonist who was in a chapter: the overview, Innlogging and the
+  open CTORI offering (page, deck, FAQ, questions, the interest answer, the banner and the
+  "CTORI 4" nav item), so a pensjonist can join the next SPV (Snorre 2026-12-04, ctori-4
+  dc-172 G8: "Det MÅ være tilgang for dem"). Nothing of cases, votes or investor updates:
+  the session never sets `isInvestor` / `canSeeCases` for them, and the middleware 403s.
 - Every pensjonist (`investor` or `retired`) can apply to become active again from the
   overview (`RejoinCard`, `/api/member/rejoin`, `server/utils/rejoin.ts`): a pending
   `join_requests` row to their chapter group (`internal_notes` starts `Rejoin:`), and a mail
