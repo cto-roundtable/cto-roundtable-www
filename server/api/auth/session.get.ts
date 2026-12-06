@@ -18,8 +18,9 @@ export default defineEventHandler(async (event) => {
   `
   const email = rows[0]?.value ?? null
 
-  // A retired session (a pensjonist in no SPV) gets nothing of the invest part, whatever
-  // is open: the server refuses those routes to them, so the nav must not offer them.
+  // A retired session (a pensjonist in no SPV) gets no cases, votes or investor updates:
+  // the server refuses those routes to them, so the nav must not offer them. The open
+  // CTORI offering they do get (portalAccess.ts, Snorre 2026-12-04), to join the next SPV.
   const invests = access.level !== 'retired'
   return {
     authenticated: true,
@@ -33,7 +34,7 @@ export default defineEventHandler(async (event) => {
     // The committee gets the Komiteen view and the role preview under Caser. The board does not.
     isCommittee: await isCommitteeMember(session.personId),
     // The CTORI offering to point at (/member/invest/<slug>), or null. Any chapter.
-    investOffering: invests ? await currentInvestOffering(session.personId) : null,
+    investOffering: await currentInvestOffering(session.personId),
     // `member`: the whole portal. `investor`: a pensjonist in an SPV, the invest part only.
     // `retired`: any other pensjonist, their profile and the rejoin application only
     // (server/utils/portalAccess.ts). Picks the nav.

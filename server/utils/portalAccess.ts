@@ -10,9 +10,12 @@ import { type Chapter, chaptersOfSlugs } from './chapter.ts'
 //             SPV or a seat in the next one, and the deal votes and the CTORI signup
 //             live in the portal. Jonas Dammen was locked out of both the day after
 //             digital voting went live.
-//   retired   any other pensjonist who was in a chapter: their own profile and an
+//   retired   any other pensjonist who was in a chapter: their own profile, an
 //             application to become active again, which goes to the board (Snorre,
-//             2026-11-06). An investor can apply the same way.
+//             2026-11-06), and the open CTORI offering, so they can join the next SPV
+//             (Snorre, 2026-12-04, ctori-4 dc-172 G8: "Det MÅ være tilgang for dem").
+//             Not cases, votes or investor updates: they are in no SPV. An investor can
+//             apply the same way.
 //
 // Every level below `member` is enforced on the server (LEVEL_API_PREFIXES, in the
 // /api/member/ middleware), deny by default. Hiding menu items is only UX.
@@ -51,13 +54,15 @@ const RETIRED_API_PREFIXES = [
  * /api/member/ is 403. Committee and board actions under these prefixes are
  * gated on their own (isCommitteeMember / isBoardMember, which require `active`).
  */
+const OFFERING_API_PREFIX = '/api/member/invest' // the CTORI offering: page, deck, FAQ, questions, answer
+
 export const LEVEL_API_PREFIXES: Record<Exclude<PortalLevel, 'member'>, string[]> = {
-  retired: RETIRED_API_PREFIXES,
+  retired: [...RETIRED_API_PREFIXES, OFFERING_API_PREFIX],
   investor: [
     ...RETIRED_API_PREFIXES,
+    OFFERING_API_PREFIX,
     '/api/member/default-vote',
     '/api/member/deals', // cases and votes, the case gate decides which
-    '/api/member/invest', // the CTORI offering
     '/api/member/updates', // investor updates, for companies their SPV funded
   ],
 }

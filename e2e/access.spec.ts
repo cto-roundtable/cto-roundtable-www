@@ -316,20 +316,20 @@ for (const spec of PERSONAS) {
     const ctori4 = truth.ctori4
     const seesCtori4 =
       ['interest', 'committing'].includes(ctori4.status ?? '') || (ctori4.status === 'draft' && isCommittee(p))
-    const retired = p.level === 'retired' // nothing of the invest part: the middleware's 403
-    expect
-      .soft(s('/api/member/invest/ctori-4'), `${p.key} ctori-4 (${ctori4.status})`)
-      .toBe(retired ? 403 : seesCtori4 ? 200 : 404)
+    // A pensjonist in no SPV (`retired`) sees the open offering like anyone (Snorre
+    // 2026-12-04, dc-172 G8), and still nothing of cases, votes or updates (below).
+    const retired = p.level === 'retired'
+    expect.soft(s('/api/member/invest/ctori-4'), `${p.key} ctori-4 (${ctori4.status})`).toBe(seesCtori4 ? 200 : 404)
     expect
       .soft(s('/api/member/invest/ctori-4/documents/deck/comments'), `${p.key} ctori-4 deck comments`)
-      .toBe(retired ? 403 : seesCtori4 && ctori4.hasDeck ? 200 : 404)
+      .toBe(seesCtori4 && ctori4.hasDeck ? 200 : 404)
     // Its FAQ and questions: whoever sees the offering (what each gets is ctori-faq.spec.ts).
     for (const path of ['/api/member/invest/ctori-4/faq', '/api/member/invest/ctori-4/questions'])
-      expect.soft(s(path), `${p.key} ${path}`).toBe(retired ? 403 : seesCtori4 ? 200 : 404)
+      expect.soft(s(path), `${p.key} ${path}`).toBe(seesCtori4 ? 200 : 404)
     // Its committee page: the committee only, never the board alone; the same 404 otherwise.
     expect
       .soft(s('/api/member/invest/ctori-4/komite'), `${p.key} ctori-4 committee page`)
-      .toBe(retired ? 403 : seesCtori4 && isCommittee(p) ? 200 : 404)
+      .toBe(seesCtori4 && isCommittee(p) ? 200 : 404)
 
     // Cases: for a member the overview and the no list (/member/caser/nei) and the case page agree, and
     // nobody opens a case the committee cannot. The committee's own list is the member
