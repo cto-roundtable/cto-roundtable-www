@@ -11,12 +11,14 @@ import {
   countSwedenAdmission,
   NOTE_MAX,
   notesVisible,
+  outsiderView,
   parseBallotNote,
   quorumReached,
   SWEDEN_ADMISSION_GROUP,
   SWEDEN_ADMISSION_RULES,
   SWEDEN_QUORUM,
   swedenJoinRequestStatusAfter,
+  swedenVoteAccess,
 } from '../../server/utils/swedenAdmissionRules.ts'
 import type { MeetingChoice } from '../../server/utils/voteRules.ts'
 
@@ -238,5 +240,105 @@ describe('the wall between Sweden and Norway', () => {
       readFileSync('server/utils/admission.ts', 'utf8'),
       /INSERT INTO admission_secret_ballots \(vote_id, choice\) VALUES/,
     )
+  })
+})
+
+describe('a Stockholm member off the roster (Snorre 2026-12-15: Niklas got "Page not found")', () => {
+  const who = (o: Partial<{ onRoster: boolean; isManager: boolean; isMember: boolean; isVoter: boolean }>) =>
+    swedenVoteAccess({ onRoster: false, isManager: false, isMember: false, isVoter: false, ...o })
+
+  test('the roster and the managers see it all; a member or voter off it the outsider view; anyone else nothing', () => {
+    assert.equal(who({ onRoster: true }), 'full')
+    assert.equal(who({ isManager: true }), 'full')
+    assert.equal(who({ onRoster: true, isMember: true }), 'full')
+    assert.equal(who({ isMember: true }), 'outsider')
+    assert.equal(who({ isVoter: true }), 'outsider')
+    assert.equal(who({}), 'none')
+  })
+
+  // The full view as getSwedenVote builds it for the roster, with everything a member off
+  // it must not get: the managers' note, the applicant, the counts, the notes.
+  const full = {
+    id: 'v1',
+    candidateName: 'Nils Example',
+    state: 'closed' as const,
+    openedAt: '2026-12-10T09:00:00Z',
+    closesAt: '2026-12-17T09:00:00Z',
+    closedAt: '2026-12-17T09:00:00Z',
+    onRoster: true,
+    hasVoted: true,
+    turnout: { voted: 3, roster: 6 },
+    result: { yes: 2, no: 1, blank: 0, outcome: 'passed', needed: 2, quorum: 1 },
+    candidate: { name: 'Nils Example', linkedin: 'https://x', org: 'Org', roleTitle: 'CTO', whyJoin: 'secret why' },
+    managerNote: 'SECRET MANAGER NOTE',
+    openedBy: 'Snorre',
+    cancelledAt: null,
+    manager: { closedBy: 'Snorre', joinStatus: 'accepted', notes: [{ choice: 'no', note: 'SECRET NOTE' }] },
+  }
+
+  test('the outsider view is the name, state, window and turnout, and nothing else', () => {
+    const view = outsiderView(full)
+    assert.deepEqual(Object.keys(view).sort(), [
+      'candidateName',
+      'closedAt',
+      'closesAt',
+      'hasVoted',
+      'id',
+      'limited',
+      'onRoster',
+      'openedAt',
+      'result',
+      'state',
+      'turnout',
+    ])
+    assert.deepEqual(view, {
+      id: 'v1',
+      candidateName: 'Nils Example',
+      state: 'closed',
+      openedAt: '2026-12-10T09:00:00Z',
+      closesAt: '2026-12-17T09:00:00Z',
+      closedAt: '2026-12-17T09:00:00Z',
+      onRoster: false,
+      hasVoted: false,
+      turnout: { voted: 3, roster: 6 },
+      result: null,
+      limited: true,
+    })
+    const text = JSON.stringify(view)
+    for (const secret of ['SECRET MANAGER NOTE', 'SECRET NOTE', 'secret why', 'linkedin', 'Snorre', 'passed'])
+      assert.ok(!text.includes(secret), secret)
+  })
+
+  test('getSwedenVote returns the outsider view before it reads the candidate or a note', () => {
+    const src = readFileSync('server/utils/swedenAdmission.ts', 'utf8')
+    const body = src.slice(src.indexOf('export async function getSwedenVote'))
+    const outsider = body.indexOf("if (access === 'outsider') return outsiderView(")
+    assert.ok(outsider > 0, 'getSwedenVote has the outsider return')
+    assert.ok(body.indexOf("access === 'none'") < outsider, 'the 404 comes first')
+    for (const later of ['candidateFields(', 'board_note', 'notesOf(']) {
+      assert.ok(body.indexOf(later) > outsider, `${later} is read only after the outsider return`)
+    }
+    // The list maps every row it does not show in full through the outsider view, too.
+    const list = src.slice(src.indexOf('export async function listSwedenVotes'), src.indexOf('async function notesOf'))
+    assert.match(list, /access === 'full' \? full : outsiderView\(full\)/)
+  })
+
+  test('Stockholm membership comes from the session chapters, not from the request', () => {
+    const src = readFileSync('server/utils/swedenAdmission.ts', 'utf8')
+    assert.match(src, /const chapters: string\[\] = event\.context\.chapters \?\? \[\]/)
+    assert.match(src, /isMember: chapters\.includes\('se'\)/)
+  })
+
+  test('the page text says who votes and that joining an evening gives a vote, in every language', () => {
+    const want: Record<string, RegExp[]> = {
+      en: [/first evening/, /gets a vote from then on/],
+      nb: [/første kvelden/, /får stemme fra da av/],
+      sv: [/första kvällen/, /får rösta från och med då/],
+    }
+    for (const [lang, patterns] of Object.entries(want)) {
+      const t = JSON.parse(readFileSync(`i18n/locales/${lang}.json`, 'utf8')).swedenAdmission
+      for (const p of patterns) assert.match(t.vote.notOnRoster, p, lang)
+      assert.ok(t.votes.notYours, `${lang} votes.notYours`)
+    }
   })
 })

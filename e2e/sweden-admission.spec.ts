@@ -1,5 +1,6 @@
 import { type APIRequestContext, expect, test } from '@playwright/test'
 import { anonymous, apiAs, db } from './support/meeting'
+import { cookiesFor, persona } from './support/run'
 
 // Sweden admission votes (roundtable-sweden, hq migration 051) end to end through the API,
 // on the e2e branch. The Sweden managers (not styret) start a vote on a pending Sweden
@@ -221,4 +222,85 @@ test('only blanks decide nothing: the application stays pending, and a new vote 
     await api.sweden!.post('/api/member/sweden/admission/votes', { data: { joinRequestId: cand.d.joinRequestId } }),
   )
   await json(await api.sweden!.post(`/api/member/sweden/admission/votes/${again.id}/cancel`))
+})
+
+// Snorre 2026-12-15: Niklas, a Stockholm member who was not at the first evening, opened a
+// running vote and got "Page not found", and asked if it had closed. A Stockholm member off
+// the roster now sees who it is about, that it runs, the turnout and why they have no
+// ballot; nothing the managers or the applicant wrote. Outside Sweden it stays a 404.
+test('a Stockholm member off the roster sees that it runs and why, and nothing else', async ({ browser }) => {
+  const me = api.sweden!.persona.personId
+  // The Sweden persona off the voter list, so the vote's roster is the other three...
+  await db()`UPDATE admission_roles SET valid_to = NOW() WHERE group_id = ${sweden} AND person_id = ${me} AND role = 'voter' AND valid_to IS NULL`
+  const e = await applicant('E')
+  const res = await json(
+    await api.sweden!.post('/api/member/sweden/admission/votes', {
+      data: { joinRequestId: e.joinRequestId, note: 'E2E: SECRET manager note.' },
+    }),
+  )
+  const url = `/api/member/sweden/admission/votes/${res.id}`
+  // ...then off the manager list too: a plain Stockholm member, like Niklas.
+  await db()`UPDATE admission_roles SET valid_to = NOW() WHERE group_id = ${sweden} AND person_id = ${me} AND valid_to IS NULL`
+  try {
+    await json(await api.member!.post(`${url}/ballot`, { data: { choice: 'yes' } }))
+    const view = await json(await api.sweden!.get(url))
+    expect(view).toMatchObject({
+      id: res.id,
+      state: 'open',
+      onRoster: false,
+      hasVoted: false,
+      limited: true,
+      result: null,
+      turnout: { voted: 1, roster: 3 },
+    })
+    expect(view.candidateName).toContain('E2E Sweden E')
+    expect(Object.keys(view).sort()).toEqual([
+      'candidateName',
+      'closedAt',
+      'closesAt',
+      'hasVoted',
+      'id',
+      'limited',
+      'onRoster',
+      'openedAt',
+      'result',
+      'state',
+      'turnout',
+    ])
+    const text = JSON.stringify(view)
+    expect(text).not.toContain('SECRET manager note')
+    expect(text).not.toContain('I want to join the Stockholm table')
+    // The list shows the running vote to them, marked; they cannot vote.
+    const list = await json(await api.sweden!.get('/api/member/sweden/admission'))
+    expect(list).toMatchObject({ isManager: false, candidates: null, roles: null })
+    expect(list.votes.find((v: any) => v.id === res.id)).toMatchObject({ limited: true, onRoster: false })
+    expect(JSON.stringify(list)).not.toContain('SECRET manager note')
+    await json(await api.sweden!.post(`${url}/ballot`, { data: { choice: 'yes' } }), 403)
+    // The roster still sees it all; outside the Stockholm chapter and off every list: 404.
+    expect((await json(await api.member!.get(url))).managerNote).toBe('E2E: SECRET manager note.')
+    await json(await api.board!.get(url), 404)
+    await json(await api['committee-board']!.get(url), 404)
+
+    // The page says why, instead of "Page not found".
+    const ctx = await browser.newContext()
+    const base = cookiesFor(persona('sweden'))
+    // English, so the text check does not depend on the persona's chapter default (sv).
+    await ctx.addCookies([...base, { ...base[0]!, name: 'ctr_locale', value: 'en', httpOnly: false }])
+    const page = await ctx.newPage()
+    await page.goto(`/member/sweden/admission/${res.id}`)
+    const why = page.locator('[data-test="sweden-admission-not-on-roster"]')
+    await expect(why).toBeVisible()
+    await expect(why).toContainText('first evening')
+    await expect(page.locator('[data-test="sweden-admission-candidate-name"]')).toContainText('E2E Sweden E')
+    await expect(page.locator('[data-test="sweden-admission-ballot"]')).toHaveCount(0)
+    await expect(page.getByText('SECRET manager note')).toHaveCount(0)
+    await expect(page.getByText('Page not found')).toHaveCount(0)
+    await page.goto('/member/sweden/admission')
+    await expect(page.locator('[data-test="sweden-admission-not-on-roster"]')).toBeVisible()
+    await ctx.close()
+  } finally {
+    for (const role of ['manager', 'voter'])
+      await db()`INSERT INTO admission_roles (group_id, person_id, role, note) VALUES (${sweden}, ${me}, ${role}, 'e2e')`
+    await json(await api.sweden!.post(`${url}/cancel`))
+  }
 })

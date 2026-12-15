@@ -1648,7 +1648,8 @@
     },
     "votes": {
       "title": "Avstemninger",
-      "none": "Ingen avstemninger om opptak i Sverige ennå."
+      "none": "Ingen avstemninger om opptak i Sverige ennå.",
+      "notYours": "Du stemmer ikke på denne"
     },
     "manager": {
       "badge": "Ansvarlige",
@@ -1696,7 +1697,7 @@
       "castAs": "Stem {choice}",
       "thanks": "Takk, stemmen din er registrert.",
       "votedSecret": "Vi lagrer at du har stemt, ikke hva du stemte eller skrev.",
-      "notOnRoster": "Du står ikke på listen for denne avstemningen.",
+      "notOnRoster": "Denne avstemningen er for medlemmene som var med på den første kvelden. Alle som blir med på en kveld, får stemme fra da av.",
       "managerNote": "Notat fra de ansvarlige",
       "noManagerNote": "De ansvarlige har ikke skrevet noe.",
       "whyJoin": "Hvorfor de vil bli med",

@@ -11,9 +11,11 @@
     <div v-if="loading" class="text-center py-6"><v-progress-circular indeterminate color="white" /></div>
     <div v-else-if="loadError" style="color: #aaa;">{{ loadError }}</div>
     <template v-else>
-      <!-- Votes: the ones this person is on the roster of, and every one for a manager -->
+      <!-- Votes: the ones this person is on the roster of, and every one for a manager. A
+           Stockholm member off a roster also sees the running ones, marked, with why. -->
       <section class="mb-8" data-test="sweden-admission-votes">
         <h2 class="section-title">{{ t('swedenAdmission.votes.title') }}</h2>
+        <p v-if="votes.some((v) => v.limited)" class="muted mb-3" data-test="sweden-admission-not-on-roster">{{ t('swedenAdmission.vote.notOnRoster') }}</p>
         <p v-if="votes.length === 0" class="muted">{{ t('swedenAdmission.votes.none') }}</p>
         <div v-else class="feed">
           <NuxtLink v-for="v in votes" :key="v.id" :to="`/member/sweden/admission/${v.id}`" class="row-link" data-test="sweden-admission-vote-row">
@@ -26,6 +28,7 @@
                 </span>
                 <span v-if="v.state === 'open' && v.onRoster && !v.hasVoted" class="tag tag-todo">{{ t('admission.votes.yourTurn') }}</span>
                 <span v-if="v.hasVoted" class="tag">{{ t('admission.votes.voted') }}</span>
+                <span v-if="v.limited" class="tag">{{ t('swedenAdmission.votes.notYours') }}</span>
               </div>
               <p class="meta mb-0">
                 <template v-if="v.state === 'open'">{{ t('admission.votes.closes', { date: formatDate(v.closesAt, 'long') }) }} · </template>
@@ -155,6 +158,8 @@ interface VoteSummary {
   hasVoted: boolean
   turnout: { voted: number; roster: number }
   result: { yes: number; no: number; blank: number; outcome: string } | null
+  /** not on this vote's roster: the outsider's view (outsiderView, swedenAdmissionRules.ts) */
+  limited?: true
 }
 interface Candidate {
   personId: string
@@ -183,7 +188,7 @@ const outcomeLabel = (o: string) =>
   o === 'no_votes' ? t('swedenAdmission.outcome.noDecision') : t(`admission.outcome.${o}`)
 const { formatDate } = useLocaleDate()
 const { session, checked } = useAuthSession()
-const { visible, preview } = useSwedenAdmissionFlag()
+const { canView, preview } = useSwedenAdmissionFlag()
 
 const loading = ref(true)
 const loadError = ref('')
@@ -245,13 +250,13 @@ async function start(joinRequestId: string) {
 
 // Off, or not a voter or manager: the page does not exist for them (the server agrees).
 watchEffect(() => {
-  if (checked.value && session.value.authenticated && !visible.value) {
+  if (checked.value && session.value.authenticated && !canView.value) {
     showError({ statusCode: 404, statusMessage: 'Not found' })
   }
 })
 
 watchEffect(() => {
-  if (checked.value && session.value.authenticated && visible.value) load()
+  if (checked.value && session.value.authenticated && canView.value) load()
 })
 </script>
 

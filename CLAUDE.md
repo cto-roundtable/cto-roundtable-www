@@ -622,6 +622,12 @@ reads the other. hq migration 051, on top of 050's tables.
   (`swedenJoinRequestStatusAfter`; Norway's `joinRequestStatusAfter` still rejects). A vote
   cannot start with fewer active voters than the quorum. New members do not join the voter
   list. Becoming a member stays the add-new-member step.
+- **Off the roster** (Snorre 2026-12-15, after a Stockholm member got "Page not found" on a
+  running vote): an active member of `roundtable-sweden` (session chapter `se`) or a voter who
+  is not on a vote's roster gets the outsider view (`swedenVoteAccess` / `outsiderView` in
+  `swedenAdmissionRules.ts`): the candidate's name, state, window and turnout, and why they have
+  no ballot. No managers' note, no applicant details, no counts, no notes. The list shows them
+  the running votes only. Anyone else: the 404. The nav stays voters and managers.
 - **The wall**: all Sweden SQL is in `server/utils/swedenAdmission.ts`, every query scoped to
   `roster_group = 'roundtable-sweden'`; every query in `admission.ts` is scoped to
   `'cto-roundtable'`, so Norway's list, finalize, close, cancel and lot never see a Sweden vote.

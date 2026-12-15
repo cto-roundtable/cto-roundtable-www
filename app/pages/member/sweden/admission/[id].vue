@@ -7,6 +7,28 @@
 
     <div v-if="loading" class="text-center py-6"><v-progress-circular indeterminate color="white" /></div>
     <div v-else-if="loadError" style="color: #aaa;">{{ loadError }}</div>
+    <!-- Not on this vote's roster (a Stockholm member who was not at the first evening):
+         who it is about, its window and turnout, and why there is no ballot. Nothing else
+         comes from the server for them (outsiderView). -->
+    <template v-else-if="vote && vote.limited">
+      <header class="mb-6 mt-3">
+        <p class="eyebrow mb-1">{{ t('swedenAdmission.vote.eyebrow') }}</p>
+        <h1 class="font-weight-bold mb-1" style="font-size: 1.6rem;" data-test="sweden-admission-candidate-name">{{ vote.candidateName }}</h1>
+        <div class="d-flex align-center flex-wrap" style="gap: 8px;">
+          <span class="tag" :class="`tag-${vote.state}`" data-test="sweden-admission-state">{{ t(`admission.state.${vote.state}`) }}</span>
+          <span class="meta">
+            <template v-if="vote.state === 'open'">{{ t('admission.votes.closes', { date: formatDate(vote.closesAt, 'long') }) }} · </template>
+            <template v-else-if="vote.closedAt">{{ t('admission.votes.closedOn', { date: formatDate(vote.closedAt, 'long') }) }} · </template>
+            {{ t('admission.turnout', { voted: vote.turnout.voted, roster: vote.turnout.roster }) }}
+          </span>
+        </div>
+      </header>
+      <p class="panel mb-6 meta" data-test="sweden-admission-not-on-roster">{{ t('swedenAdmission.vote.notOnRoster') }}</p>
+      <section class="mb-6">
+        <h2 class="section-title">{{ t('swedenAdmission.vote.howTitle') }}</h2>
+        <p class="meta mb-0">{{ t('swedenAdmission.vote.how') }}</p>
+      </section>
+    </template>
     <template v-else-if="vote">
       <header class="mb-6 mt-3">
         <p class="eyebrow mb-1">{{ t('swedenAdmission.vote.eyebrow') }}</p>
@@ -95,7 +117,7 @@
           <p class="meta mb-0">{{ t('swedenAdmission.vote.votedSecret') }}</p>
         </div>
       </section>
-      <p v-else-if="vote.state === 'open' && !vote.onRoster" class="panel mb-6 meta">{{ t('swedenAdmission.vote.notOnRoster') }}</p>
+      <p v-else-if="vote.state === 'open' && !vote.onRoster" class="panel mb-6 meta" data-test="sweden-admission-not-on-roster">{{ t('swedenAdmission.vote.notOnRoster') }}</p>
 
       <!-- The applicant as the managers put them forward -->
       <section class="mb-6">
@@ -152,7 +174,22 @@ definePageMeta({ layout: 'member' })
 // the result once closed, and for the managers the notes (no author) after it closes.
 
 type Choice = 'yes' | 'no' | 'blank'
-interface Vote {
+// What someone off the roster gets (outsiderView in server/utils/swedenAdmissionRules.ts).
+interface LimitedVote {
+  limited: true
+  id: string
+  candidateName: string
+  state: 'open' | 'due' | 'closed' | 'cancelled'
+  openedAt: string
+  closesAt: string
+  closedAt: string | null
+  onRoster: false
+  hasVoted: false
+  turnout: { voted: number; roster: number }
+  result: null
+}
+interface FullVote {
+  limited?: undefined
   id: string
   candidateName: string
   state: 'open' | 'due' | 'closed' | 'cancelled'
@@ -174,6 +211,7 @@ interface Vote {
   openedBy: string
   manager: { closedBy: string | null; joinStatus: string; notes: { choice: Choice; note: string }[] | null } | null
 }
+type Vote = LimitedVote | FullVote
 
 // The server's limit (swedenAdmissionRules.ts NOTE_MAX, hq 051 CHECK).
 const NOTE_MAX = 2000
@@ -185,7 +223,7 @@ const outcomeLabel = (o: string) =>
   o === 'no_votes' ? t('swedenAdmission.outcome.noDecision') : t(`admission.outcome.${o}`)
 const { formatDate } = useLocaleDate()
 const { session, checked } = useAuthSession()
-const { visible, preview } = useSwedenAdmissionFlag()
+const { canView, preview } = useSwedenAdmissionFlag()
 const route = useRoute()
 
 const choices: Choice[] = ['yes', 'no', 'blank']
@@ -242,13 +280,13 @@ async function act(action: 'close' | 'cancel') {
 }
 
 watchEffect(() => {
-  if (checked.value && session.value.authenticated && !visible.value) {
+  if (checked.value && session.value.authenticated && !canView.value) {
     showError({ statusCode: 404, statusMessage: 'Not found' })
   }
 })
 
 watchEffect(() => {
-  if (checked.value && session.value.authenticated && visible.value) load()
+  if (checked.value && session.value.authenticated && canView.value) load()
 })
 </script>
 
