@@ -1648,7 +1648,8 @@
     },
     "votes": {
       "title": "Votes",
-      "none": "No Sweden admission votes yet."
+      "none": "No Sweden admission votes yet.",
+      "notYours": "You do not vote on this one"
     },
     "manager": {
       "badge": "Managers",
@@ -1696,7 +1697,7 @@
       "castAs": "Vote {choice}",
       "thanks": "Thanks, your vote is recorded.",
       "votedSecret": "We store that you voted, not what you voted or wrote.",
-      "notOnRoster": "You are not on the voter list for this vote.",
+      "notOnRoster": "This vote is for the members who were at the first evening. Everyone who joins an evening gets a vote from then on.",
       "managerNote": "The managers' note",
       "noManagerNote": "The managers have not written anything.",
       "whyJoin": "Why they want to join",

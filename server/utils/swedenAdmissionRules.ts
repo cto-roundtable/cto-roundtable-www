@@ -90,3 +90,55 @@ export function swedenJoinRequestStatusAfter(outcome: Outcome): 'accepted' | 're
 export function notesVisible(viewer: { isManager: boolean }, state: 'open' | 'due' | 'closed' | 'cancelled'): boolean {
   return viewer.isManager && state === 'closed'
 }
+
+/**
+ * How much of one Sweden vote a viewer sees (Snorre 2026-12-15, after Niklas, a Stockholm
+ * member who was not at the first evening, got "Page not found" on the vote and asked if
+ * it had closed):
+ *   full     on the vote's frozen roster, or a manager: everything the page shows.
+ *   outsider an active member of the Stockholm chapter, or on Sweden's voter list, but not
+ *            on this vote's roster: who it is about, its state and window and how many
+ *            have voted, and why they have no ballot. Nothing the managers wrote, nothing
+ *            the applicant wrote, no counts, no notes (outsiderView).
+ *   none     anyone else: the 404 of a vote that does not exist.
+ */
+export type SwedenVoteAccess = 'full' | 'outsider' | 'none'
+
+export function swedenVoteAccess(viewer: {
+  onRoster: boolean
+  isManager: boolean
+  isMember: boolean
+  isVoter: boolean
+}): SwedenVoteAccess {
+  if (viewer.onRoster || viewer.isManager) return 'full'
+  if (viewer.isMember || viewer.isVoter) return 'outsider'
+  return 'none'
+}
+
+/**
+ * The outsider's view of a vote: picked field by field (never spread), so a field added to
+ * the full view later does not reach them by accident.
+ */
+export function outsiderView(full: {
+  id: string
+  candidateName: string
+  state: 'open' | 'due' | 'closed' | 'cancelled'
+  openedAt: string
+  closesAt: string
+  closedAt: string | null
+  turnout: { voted: number; roster: number }
+}) {
+  return {
+    id: full.id,
+    candidateName: full.candidateName,
+    state: full.state,
+    openedAt: full.openedAt,
+    closesAt: full.closesAt,
+    closedAt: full.closedAt,
+    onRoster: false as const,
+    hasVoted: false as const,
+    turnout: { voted: full.turnout.voted, roster: full.turnout.roster },
+    result: null,
+    limited: true as const,
+  }
+}

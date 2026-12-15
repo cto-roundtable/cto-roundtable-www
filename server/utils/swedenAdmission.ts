@@ -28,11 +28,13 @@ import { closesAtFrom, voteState, windowDays } from './admissionRules.ts'
 import {
   countSwedenAdmission,
   notesVisible,
+  outsiderView,
   parseBallotNote,
   SWEDEN_ADMISSION_GROUP,
   SWEDEN_ADMISSION_RULES,
   SWEDEN_QUORUM,
   swedenJoinRequestStatusAfter,
+  swedenVoteAccess,
 } from './swedenAdmissionRules.ts'
 import { isMeetingChoice, neededFor } from './voteRules.ts'
 
@@ -45,6 +47,11 @@ export interface SwedenAdmissionViewer {
   isManager: boolean
   /** on Sweden's current voter list (admission_roles) */
   isVoter: boolean
+  /**
+   * an active member of the Stockholm chapter (chapter 'se' on the session, set by the
+   * /api/member/ middleware from getPortalAccess). Sees that a vote runs, not its content.
+   */
+  isMember: boolean
 }
 
 /** The viewer's current Sweden roles. Cheap: one indexed query. Also used by /api/auth/session. */
@@ -61,7 +68,12 @@ export async function swedenAdmissionRoles(personId: string): Promise<{ isManage
 export async function swedenAdmissionViewer(event: H3Event): Promise<SwedenAdmissionViewer> {
   const session = event.context.session
   if (!session?.personId) throw createError({ statusCode: 401, message: 'Unauthorized' })
-  return { personId: session.personId, ...(await swedenAdmissionRoles(session.personId)) }
+  const chapters: string[] = event.context.chapters ?? []
+  return {
+    personId: session.personId,
+    ...(await swedenAdmissionRoles(session.personId)),
+    isMember: chapters.includes('se'),
+  }
 }
 
 function requireManager(v: SwedenAdmissionViewer) {
@@ -279,8 +291,8 @@ export async function castSwedenBallot(
   if (!parsed.ok) throw createError({ statusCode: 400, message: parsed.error })
   const vote = await loadVote(id)
   if (!vote) throw createError({ statusCode: 404, message: 'No such vote' })
-  const onRoster = (vote.roster as any[]).some((r) => r.person_id === v.personId)
-  if (!onRoster) throw createError({ statusCode: 403, message: 'You are not on the roster for this vote' })
+  if (!onRosterOf(vote, v.personId))
+    throw createError({ statusCode: 403, message: 'You are not on the roster for this vote' })
   if (voteState(vote, new Date()) !== 'open') throw createError({ statusCode: 409, message: 'The vote is closed' })
   const sql = useDatabase()
   try {
@@ -322,7 +334,7 @@ function summary(vote: any, v: SwedenAdmissionViewer, voted: boolean, now: Date)
     openedAt: vote.opened_at as string,
     closesAt: vote.closes_at as string,
     closedAt: vote.closed_at as string | null,
-    onRoster: (vote.roster as any[]).some((r) => r.person_id === v.personId),
+    onRoster: onRosterOf(vote, v.personId),
     hasVoted: voted,
     turnout: { voted: vote.turnout as number, roster: (vote.roster as any[]).length },
     // Counts only once it is closed: nobody sees which way it is going while it runs.
@@ -349,15 +361,26 @@ async function hasVotedOn(personId: string, voteIds: string[]) {
   return new Set(rows.map((r) => r.vote_id as string))
 }
 
-/** The Sweden votes this viewer may see: a manager every one, anyone else those they are on the roster of. */
+function onRosterOf(vote: any, personId: string) {
+  return (vote.roster as any[]).some((r) => r.person_id === personId)
+}
+
+/**
+ * The Sweden votes this viewer may see: a manager every one, anyone else those they are on
+ * the roster of. A Stockholm member (or a voter) off a vote's roster also sees the RUNNING
+ * votes, as outsiders (outsiderView): that a vote runs and why they have no ballot, never a
+ * closed one in the list, so a refused applicant's name does not stay listed to everyone.
+ */
 export async function listSwedenVotes(v: SwedenAdmissionViewer) {
   await finalizeDueSweden()
   const sql = useDatabase()
+  const outsiders = v.isMember || v.isVoter
   const rows = (await sql`
     SELECT av.*, (SELECT count(*)::int FROM admission_ballot_receipts r WHERE r.vote_id = av.id) AS turnout
     FROM admission_votes av
     WHERE av.roster_group = ${GROUP}
-      AND (${v.isManager} OR av.roster @> ${JSON.stringify([{ person_id: v.personId }])}::jsonb)
+      AND (${v.isManager} OR av.roster @> ${JSON.stringify([{ person_id: v.personId }])}::jsonb
+        OR (${outsiders} AND av.closed_at IS NULL AND av.cancelled_at IS NULL))
     ORDER BY (av.closed_at IS NULL AND av.cancelled_at IS NULL) DESC, av.opened_at DESC
     LIMIT 100
   `) as any[]
@@ -366,7 +389,11 @@ export async function listSwedenVotes(v: SwedenAdmissionViewer) {
     rows.map((r) => r.id),
   )
   const now = new Date()
-  return rows.map((r) => summary(r, v, voted.has(r.id), now))
+  return rows.map((r) => {
+    const full = summary(r, v, voted.has(r.id), now)
+    const access = swedenVoteAccess({ ...v, onRoster: onRosterOf(r, v.personId) })
+    return access === 'full' ? full : outsiderView(full)
+  })
 }
 
 /**
@@ -381,12 +408,17 @@ async function notesOf(voteId: string) {
   return rows.map((r) => ({ choice: r.choice, note: r.note }))
 }
 
-/** One Sweden vote. 404 for anyone not on its roster and not a manager. */
+/**
+ * One Sweden vote. Its roster and the managers see all of it; a Stockholm member (or a
+ * voter) off its roster the outsider's view (swedenVoteAccess); anyone else the 404.
+ */
 export async function getSwedenVote(v: SwedenAdmissionViewer, id: string | undefined) {
   await finalizeDueSweden()
   const vote = await loadVote(id)
-  const onRoster = vote && (vote.roster as any[]).some((r) => r.person_id === v.personId)
-  if (!vote || (!onRoster && !v.isManager)) throw createError({ statusCode: 404, message: 'No such vote' })
+  const access = vote ? swedenVoteAccess({ ...v, onRoster: onRosterOf(vote, v.personId) }) : 'none'
+  if (!vote || access === 'none') throw createError({ statusCode: 404, message: 'No such vote' })
+  // Nothing past this line for an outsider: no candidate details, no note, no counts.
+  if (access === 'outsider') return outsiderView(summary(vote, v, false, new Date()))
   const sql = useDatabase()
   const [c] =
     (await sql`SELECT p.id, ${candidateFields(sql)} FROM persons p WHERE p.id = ${vote.candidate_id}`) as any[]

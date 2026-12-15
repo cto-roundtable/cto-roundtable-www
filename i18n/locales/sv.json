@@ -1648,7 +1648,8 @@
     },
     "votes": {
       "title": "Omröstningar",
-      "none": "Inga omröstningar om antagning i Sverige ännu."
+      "none": "Inga omröstningar om antagning i Sverige ännu.",
+      "notYours": "Du röstar inte i den här"
     },
     "manager": {
       "badge": "Ansvariga",
@@ -1696,7 +1697,7 @@
       "castAs": "Rösta {choice}",
       "thanks": "Tack, din röst är registrerad.",
       "votedSecret": "Vi sparar att du har röstat, inte vad du röstade eller skrev.",
-      "notOnRoster": "Du står inte på listan för den här omröstningen.",
+      "notOnRoster": "Den här omröstningen är för medlemmarna som var med på den första kvällen. Alla som är med på en kväll får rösta från och med då.",
       "managerNote": "De ansvarigas anteckning",
       "noManagerNote": "De ansvariga har inte skrivit något.",
       "whyJoin": "Varför de vill gå med",
