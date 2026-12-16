@@ -138,7 +138,7 @@ test("Norway's admission never shows or touches a Sweden vote", async () => {
   )
 })
 
-test('voters vote once with a note; nobody sees a tally or a note while it runs', async () => {
+test('voters vote once with a note; only the managers see the running count, nobody a note', async ({ browser }) => {
   const url = `/api/member/sweden/admission/votes/${cand.a.voteId}`
   const before = await json(await api.member!.get(url))
   expect(before).toMatchObject({ state: 'open', onRoster: true, hasVoted: false, result: null, manager: null })
@@ -157,6 +157,24 @@ test('voters vote once with a note; nobody sees a tally or a note while it runs'
   expect(mgr.result).toBeNull()
   expect(mgr.turnout).toEqual({ voted: 4, roster: 4 })
   expect(mgr.manager.notes).toBeNull()
+  // The managers see where it stands while it runs (Snorre 2026-12-16); a voter sees no numbers.
+  expect(mgr.manager.live).toEqual({ yes: 2, no: 1, blank: 1, ifClosedNow: 'passed', needed: 2 })
+  const voter = await json(await api.member!.get(url))
+  expect(voter.result).toBeNull()
+  expect(voter.manager).toBeNull()
+  expect(JSON.stringify(voter)).not.toMatch(/"(yes|no|blank|live)":/)
+  // ...and on the page, the managers' panel shows it (phone width, English).
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const base = cookiesFor(persona('sweden'))
+  await ctx.addCookies([...base, { ...base[0]!, name: 'ctr_locale', value: 'en', httpOnly: false }])
+  const page = await ctx.newPage()
+  await page.goto(`/member/sweden/admission/${cand.a.voteId}`)
+  const live = page.locator('[data-test="sweden-admission-live"]')
+  await expect(live).toBeVisible()
+  await expect(live).toContainText('2')
+  await expect(page.locator('[data-test="sweden-admission-live-outcome"]')).toContainText('If closed now: Admitted.')
+  await page.locator('[data-test="sweden-admission-manager"]').screenshot({ path: 'e2e/.run/sweden-live-count.png' })
+  await ctx.close()
   // The secret half has no person and no time, and holds the trimmed note.
   const rows = await db()`SELECT * FROM admission_secret_ballots WHERE vote_id = ${cand.a.voteId}`
   expect(Object.keys(rows[0]!).sort()).toEqual(['choice', 'id', 'note', 'vote_id'])
@@ -170,6 +188,7 @@ test('a manager closes it: 2 yes 1 no 1 blank (4 ballots) is two-thirds, passed;
   expect(closed.state).toBe('closed')
   expect(closed.result).toMatchObject({ yes: 2, no: 1, blank: 1, outcome: 'passed', needed: 2, quorum: 1 })
   expect(closed.manager.notes).toHaveLength(2)
+  expect(closed.manager.live).toBeNull() // closed: the stored result, for everyone on the roster
   for (const n of closed.manager.notes) expect(Object.keys(n).sort()).toEqual(['choice', 'note'])
   expect(closed.manager.notes).toContainEqual({ choice: 'no', note: 'E2E note: too early.' })
   // A voter sees the result, never the notes.

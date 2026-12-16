@@ -613,10 +613,10 @@ reads the other. hq migration 051, on top of 050's tables.
 - **Ballot**: yes/no/blank plus an optional note (at most 2000), secret and final. The note is
   on the anonymous half (`admission_secret_ballots.note`: no person, no time). Managers read the
   notes with their choice and without an author, and only once the vote is closed
-  (`notesVisible`); voters never. Nobody sees a tally while it runs.
+  (`notesVisible`); voters never. While it runs only the managers see the count (below).
 - **Rule** (pure, `server/utils/swedenAdmissionRules.ts`, `tests/unit/sweden-admission.test.ts`;
   Snorre's answers 2026-12-01): yes / (yes + no) >= 2/3, blank not cast, no tie, and a quorum
-  of `SWEDEN_QUORUM` = 4 ballots (yes, no or blank). Passed: join_request `accepted`; failed:
+  of `SWEDEN_QUORUM` = 1 ballot (no minimum turnout since Snorre 2026-12-04). Passed: join_request `accepted`; failed:
   `rejected`; no decision (below the quorum, or no yes or no; stored as result `no_votes`):
   the application stays `pending` and the managers can start a new vote
   (`swedenJoinRequestStatusAfter`; Norway's `joinRequestStatusAfter` still rejects). A vote
@@ -636,6 +636,12 @@ reads the other. hq migration 051, on top of 050's tables.
   transaction once 055 exists; the `sweden-slack-votes` job (hq `infrastructure/scheduler/`) turns
   a ✅/❌ on the vote's Slack post into a ballot and writes the `slack` row. A receipt without a row
   (cast before 055) shows "kanal ikke registrert".
+- **The running count** (Snorre 2026-12-16: "i want to see the running yes and nos"): while a
+  vote is open the managers' panel shows yes / no / blank and what it would decide if closed now
+  (`liveCountVisible`, `runningCount`; `manager.live` on the vote, null when closed). Voters and
+  outsiders see no numbers until it is closed. The cost (put to Snorre in the PR, 2026-12-16): with a handful of voters, the
+  count beside the who-voted list lets a manager who looks between two ballots tell how the
+  second voted. Notes stay closed-only. Norway's admission vote and the deal votes are unchanged.
 - **The wall**: all Sweden SQL is in `server/utils/swedenAdmission.ts`, every query scoped to
   `roster_group = 'roundtable-sweden'`; every query in `admission.ts` is scoped to
   `'cto-roundtable'`, so Norway's list, finalize, close, cancel and lot never see a Sweden vote.

@@ -1669,7 +1669,10 @@
       "viaPortal": "i portalen",
       "viaSlackReaction": "med en reaktion i Slack",
       "viaSlackReply": "med ett svar i Slack",
-      "viaUnknown": "kanal inte registrerad"
+      "viaUnknown": "kanal inte registrerad",
+      "liveTitle": "Så här står det nu",
+      "liveIfClosed": "Om den stängs nu: {outcome}.",
+      "liveHint": "Bara ni ser siffrorna medan omröstningen pågår. Röstarna ser dem först när den är stängd."
     },
     "roles": {
       "title": "Vem röstar",

@@ -9,12 +9,14 @@ import { ADMISSION_ROSTER_GROUP, ADMISSION_RULES, joinRequestStatusAfter } from 
 import { admissionAccess } from '../../server/utils/admissionsFlag.ts'
 import {
   countSwedenAdmission,
+  liveCountVisible,
   NOTE_MAX,
   notesVisible,
   outsiderView,
   parseBallotNote,
   quorumReached,
   rosterTurnout,
+  runningCount,
   SWEDEN_ADMISSION_GROUP,
   SWEDEN_ADMISSION_RULES,
   SWEDEN_QUORUM,
@@ -408,5 +410,58 @@ describe('who has voted, for the managers (Snorre 2026-12-16: chase the ones who
     assert.ok(fn.length > 50, 'receiptSources exists')
     assert.ok(!fn.includes('admission_secret_ballots'), 'receiptSources must not read the choices')
     assert.match(fn, /admission_ballot_sources/)
+  })
+})
+
+describe('the running count, for the managers (Snorre 2026-12-16: "i want to see the running yes and nos")', () => {
+  test('only a manager, and only while the vote is open', () => {
+    assert.equal(liveCountVisible({ isManager: true }, 'open'), true)
+    // Closed: the stored result shows to everyone on the roster instead. Cancelled: nothing.
+    for (const s of ['due', 'closed', 'cancelled'] as const)
+      assert.equal(liveCountVisible({ isManager: true }, s), false, s)
+    for (const s of ['open', 'due', 'closed', 'cancelled'] as const)
+      assert.equal(liveCountVisible({ isManager: false }, s), false, s)
+  })
+
+  test('the notes stay closed-only: the live count does not open them', () => {
+    assert.equal(notesVisible({ isManager: true }, 'open'), false)
+  })
+
+  test('counts as the close would, and says what it would decide now', () => {
+    const r = roster(6)
+    // Three of six in.
+    const live = runningCount(r, r.slice(0, 3), ballots(2, 1, 0))
+    assert.deepEqual(live, { yes: 2, no: 1, blank: 0, ifClosedNow: 'passed', needed: 2 })
+    const closed = countSwedenAdmission(r, r.slice(0, 3), ballots(2, 1, 0))
+    assert.deepEqual([live.yes, live.no, live.blank], [closed.counts.yes, closed.counts.no, closed.counts.blank])
+    assert.equal(live.ifClosedNow, closed.decision.outcome)
+  })
+
+  test('a failing count, and one with nothing to decide yet', () => {
+    const r = roster(6)
+    assert.deepEqual(runningCount(r, r.slice(0, 3), ballots(1, 2, 0)), {
+      yes: 1,
+      no: 2,
+      blank: 0,
+      ifClosedNow: 'failed',
+      needed: 2,
+    })
+    assert.deepEqual(runningCount(r, [], []), { yes: 0, no: 0, blank: 0, ifClosedNow: 'no_votes', needed: null })
+    assert.deepEqual(runningCount(r, r.slice(0, 2), ballots(0, 0, 2)), {
+      yes: 0,
+      no: 0,
+      blank: 2,
+      ifClosedNow: 'no_votes',
+      needed: null,
+    })
+  })
+
+  test('the server gives it to the managers only, from the same tables the close counts', () => {
+    const src = readFileSync('server/utils/swedenAdmission.ts', 'utf8')
+    // It sits inside the managers-only block of getSwedenVote, behind liveCountVisible.
+    const manager = src.slice(src.indexOf('manager: v.isManager'))
+    assert.match(manager, /live: liveCountVisible\(v, base\.state\) \? await runningCountOf\(vote\) : null/)
+    // The outsider view and the list never carry it.
+    assert.doesNotMatch(src.slice(0, src.indexOf('export async function getSwedenVote')), /runningCountOf\(vote\)/)
   })
 })

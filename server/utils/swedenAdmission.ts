@@ -8,7 +8,8 @@
 //     founding members at the first Stockholm evening. Not every member, and NOT derived
 //     from activity_events. Frozen into the vote's roster at open, with a sha256.
 //   - Who runs it: admission_roles 'manager' (Snorre, Oliver), not styret. They see the
-//     list of applicants, start a vote on one, close it early, cancel it, and read the notes.
+//     list of applicants, start a vote on one, close it early, cancel it, see who has voted
+//     and the running yes / no / blank while it is open (Snorre 2026-12-16), and read the notes.
 //   - The ballot: yes / no / blank plus an optional note, secret and final. The receipt
 //     (who) and the choice + note (what, no person, no timestamp) are written in one
 //     transaction. Managers read the notes once the vote is closed, with the choice and
@@ -27,11 +28,13 @@ import { candidateFields, rosterSha } from './admission.ts'
 import { closesAtFrom, voteState, windowDays } from './admissionRules.ts'
 import {
   countSwedenAdmission,
+  liveCountVisible,
   notesVisible,
   outsiderView,
   parseBallotNote,
   type ReceiptSource,
   rosterTurnout,
+  runningCount,
   SWEDEN_ADMISSION_GROUP,
   SWEDEN_ADMISSION_RULES,
   SWEDEN_QUORUM,
@@ -386,7 +389,8 @@ function summary(vote: any, v: SwedenAdmissionViewer, voted: boolean, now: Date)
     onRoster: onRosterOf(vote, v.personId),
     hasVoted: voted,
     turnout: { voted: vote.turnout as number, roster: (vote.roster as any[]).length },
-    // Counts only once it is closed: nobody sees which way it is going while it runs.
+    // Counts for everyone on the roster only once it is closed. While it runs only the
+    // managers see where it stands (manager.live, liveCountVisible).
     result: closed
       ? {
           yes: vote.yes as number,
@@ -446,6 +450,24 @@ export async function listSwedenVotes(v: SwedenAdmissionViewer) {
 }
 
 /**
+ * The running count of a vote, for a manager while it is open (liveCountVisible): the
+ * same receipts and anonymous choices closeSwedenVote counts, nothing stored.
+ */
+async function runningCountOf(vote: any) {
+  const sql = useDatabase()
+  const [r] = (await sql`
+    SELECT
+      COALESCE((SELECT array_agg(person_id::text) FROM admission_ballot_receipts WHERE vote_id = ${vote.id}), '{}') AS receipts,
+      COALESCE((SELECT array_agg(choice) FROM admission_secret_ballots WHERE vote_id = ${vote.id}), '{}') AS choices
+  `) as any[]
+  return runningCount(
+    (vote.roster as any[]).map((p) => p.person_id),
+    r.receipts,
+    r.choices,
+  )
+}
+
+/**
  * The notes of a vote, for a manager once it is closed: choice and text, no author, no
  * time. Ordered by the ballot's random id, so the order says nothing about who voted when.
  */
@@ -494,6 +516,9 @@ export async function getSwedenVote(v: SwedenAdmissionViewer, id: string | undef
           // Who on the roster has voted, when and how, while it runs and after: the managers
           // chase the rest (Snorre 2026-12-16). Never the choice.
           turnout: rosterTurnout(vote.roster as { person_id: string; name: string }[], await receiptSources(vote.id)),
+          // Where it stands while it runs, for the managers only (Snorre 2026-12-16). Voters see
+          // no numbers until it is closed; then `result` has them for everyone on the roster.
+          live: liveCountVisible(v, base.state) ? await runningCountOf(vote) : null,
         }
       : null,
   }
