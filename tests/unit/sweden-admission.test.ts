@@ -14,6 +14,7 @@ import {
   outsiderView,
   parseBallotNote,
   quorumReached,
+  rosterTurnout,
   SWEDEN_ADMISSION_GROUP,
   SWEDEN_ADMISSION_RULES,
   SWEDEN_QUORUM,
@@ -340,5 +341,72 @@ describe('a Stockholm member off the roster (Snorre 2026-12-15: Niklas got "Page
       for (const p of patterns) assert.match(t.vote.notOnRoster, p, lang)
       assert.ok(t.votes.notYours, `${lang} votes.notYours`)
     }
+  })
+})
+
+describe('who has voted, for the managers (Snorre 2026-12-16: chase the ones who have not)', () => {
+  const roster = [
+    { person_id: 'g', name: 'Gerard' },
+    { person_id: 'i', name: 'Iman' },
+    { person_id: 'j', name: 'Johan' },
+    { person_id: 's', name: 'Snorre' },
+  ]
+  const slackRef = 'https://cto-round-table.slack.com/archives/C0BCDGUQUHK/p1796906015014279'
+
+  test('lists the whole roster in its order, voted or not, with when and how', () => {
+    const t = rosterTurnout(roster, [
+      { personId: 'j', at: '2026-12-15T20:09:55Z', via: 'slack', mark: 'reaction', ref: slackRef },
+      { personId: 'i', at: '2026-12-16T09:24:37Z', via: 'portal', mark: null, ref: null },
+    ])
+    assert.deepEqual(
+      t.rows.map((r) => [r.name, r.voted, r.via]),
+      [
+        ['Gerard', false, null],
+        ['Iman', true, 'portal'],
+        ['Johan', true, 'slack'],
+        ['Snorre', false, null],
+      ],
+    )
+    assert.equal(t.voted, 2)
+    assert.equal(t.notVoted, 2)
+    const johan = t.rows.find((r) => r.name === 'Johan')!
+    assert.equal(johan.mark, 'reaction')
+    assert.equal(johan.ref, slackRef)
+    assert.equal(johan.at, '2026-12-15T20:09:55Z')
+  })
+
+  test('a receipt written before hq 055 shows as voted, with how unknown', () => {
+    const t = rosterTurnout(roster, [{ personId: 's', at: '2026-12-16T09:46:22Z', via: null, mark: null, ref: null }])
+    const s = t.rows.find((r) => r.name === 'Snorre')!
+    assert.equal(s.voted, true)
+    assert.equal(s.via, null)
+  })
+
+  test('a portal ballot never carries a Slack link, and a receipt off the roster is ignored', () => {
+    const t = rosterTurnout(roster, [
+      { personId: 'g', at: 'x', via: 'portal', mark: 'reaction', ref: slackRef },
+      { personId: 'stranger', at: 'x', via: 'slack', mark: 'reply', ref: slackRef },
+    ])
+    const g = t.rows.find((r) => r.name === 'Gerard')!
+    assert.equal(g.ref, null)
+    assert.equal(g.mark, null)
+    assert.equal(t.rows.length, 4)
+    assert.equal(t.voted, 1)
+  })
+
+  test('carries no choice: the row has no field that could hold one', () => {
+    const t = rosterTurnout(roster, [{ personId: 'j', at: 'x', via: 'slack', mark: 'reaction', ref: slackRef }])
+    assert.deepEqual(Object.keys(t.rows[0]).sort(), ['at', 'mark', 'name', 'personId', 'ref', 'via', 'voted'])
+  })
+
+  test('the vote page reads receipts and sources for it, never admission_secret_ballots', () => {
+    const src = readFileSync('server/utils/swedenAdmission.ts', 'utf8')
+    const fn = src.slice(
+      src.indexOf('async function receiptSources'),
+      src.indexOf('\n}\n', src.indexOf('async function receiptSources')),
+    )
+    assert.ok(fn.length > 50, 'receiptSources exists')
+    assert.ok(!fn.includes('admission_secret_ballots'), 'receiptSources must not read the choices')
+    assert.match(fn, /admission_ballot_sources/)
   })
 })

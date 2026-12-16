@@ -1661,7 +1661,15 @@
       "notesTitle": "Anteckningar från de som röstade",
       "notesHint": "Visas med rösten de hörde till, utan namn, i slumpvis ordning.",
       "notesNone": "Ingen skrev en anteckning.",
-      "notesLater": "Anteckningarna visas här när omröstningen är stängd."
+      "notesLater": "Anteckningarna visas här när omröstningen är stängd.",
+      "turnoutTitle": "Vem har röstat ({voted} av {roster})",
+      "turnoutHint": "Bara ni ser detta: vem som har röstat, när och hur. Aldrig vad de röstade.",
+      "notVoted": "Har inte röstat än",
+      "votedAt": "Röstade {date}",
+      "viaPortal": "i portalen",
+      "viaSlackReaction": "med en reaktion i Slack",
+      "viaSlackReply": "med ett svar i Slack",
+      "viaUnknown": "kanal inte registrerad"
     },
     "roles": {
       "title": "Vem röstar",

@@ -30,6 +30,8 @@ import {
   notesVisible,
   outsiderView,
   parseBallotNote,
+  type ReceiptSource,
+  rosterTurnout,
   SWEDEN_ADMISSION_GROUP,
   SWEDEN_ADMISSION_RULES,
   SWEDEN_QUORUM,
@@ -295,10 +297,19 @@ export async function castSwedenBallot(
     throw createError({ statusCode: 403, message: 'You are not on the roster for this vote' })
   if (voteState(vote, new Date()) !== 'open') throw createError({ statusCode: 409, message: 'The vote is closed' })
   const sql = useDatabase()
+  // Where it came in (hq 055), in the same transaction as the receipt. Before 055 is
+  // applied the table does not exist, and the ballot is cast without it (no row = unknown).
+  const withSource = await hasBallotSources()
   try {
     await sql.transaction([
       sql`INSERT INTO admission_ballot_receipts (vote_id, person_id) VALUES (${vote.id}, ${v.personId})`,
       sql`INSERT INTO admission_secret_ballots (vote_id, choice, note) VALUES (${vote.id}, ${choice}, ${parsed.note})`,
+      ...(withSource
+        ? [
+            sql`INSERT INTO admission_ballot_sources (vote_id, person_id, via, recorded_by)
+                VALUES (${vote.id}, ${v.personId}, 'portal', 'portal')`,
+          ]
+        : []),
     ])
   } catch (err: any) {
     if (err?.code === '23505') throw createError({ statusCode: 409, message: 'You have already voted' })
@@ -306,6 +317,44 @@ export async function castSwedenBallot(
     throw err
   }
   return getSwedenVote(v, vote.id)
+}
+
+// hq 055 (admission_ballot_sources) is applied by the hq PR's merge, which may land after
+// this code. Asked once per instance; only "yes" is remembered, so it switches on by itself.
+let ballotSourcesSeen = false
+async function hasBallotSources(): Promise<boolean> {
+  if (ballotSourcesSeen) return true
+  const sql = useDatabase()
+  const [r] = (await sql`SELECT to_regclass('public.admission_ballot_sources') IS NOT NULL AS ok`) as any[]
+  ballotSourcesSeen = Boolean(r?.ok)
+  return ballotSourcesSeen
+}
+
+/**
+ * The receipts of one vote with how each came in: the named half only (who, when, portal or
+ * a Slack mark with its link). It never reads admission_secret_ballots, so it cannot carry a
+ * choice (pinned in tests/unit/sweden-admission.test.ts).
+ */
+async function receiptSources(voteId: string): Promise<ReceiptSource[]> {
+  const sql = useDatabase()
+  const withSource = await hasBallotSources()
+  const rows = (
+    withSource
+      ? await sql`
+          SELECT r.person_id, r.at, s.via, s.mark, s.ref
+          FROM admission_ballot_receipts r
+          LEFT JOIN admission_ballot_sources s ON s.vote_id = r.vote_id AND s.person_id = r.person_id
+          WHERE r.vote_id = ${voteId}`
+      : await sql`SELECT r.person_id, r.at, NULL AS via, NULL AS mark, NULL AS ref
+          FROM admission_ballot_receipts r WHERE r.vote_id = ${voteId}`
+  ) as any[]
+  return rows.map((r) => ({
+    personId: r.person_id as string,
+    at: new Date(r.at).toISOString(),
+    via: (r.via as ReceiptSource['via']) ?? null,
+    mark: (r.mark as ReceiptSource['mark']) ?? null,
+    ref: (r.ref as string | null) ?? null,
+  }))
 }
 
 async function loadVote(id: string | undefined) {
@@ -442,6 +491,9 @@ export async function getSwedenVote(v: SwedenAdmissionViewer, id: string | undef
           closedBy: vote.closed_by_name as string | null,
           joinStatus: vote.join_status as string,
           notes: notesVisible(v, base.state) ? await notesOf(vote.id) : null,
+          // Who on the roster has voted, when and how, while it runs and after: the managers
+          // chase the rest (Snorre 2026-12-16). Never the choice.
+          turnout: rosterTurnout(vote.roster as { person_id: string; name: string }[], await receiptSources(vote.id)),
         }
       : null,
   }
