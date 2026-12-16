@@ -142,3 +142,55 @@ export function outsiderView(full: {
     limited: true as const,
   }
 }
+
+/** How a ballot came in (hq 055 admission_ballot_sources). null: written before 055, or not recorded. */
+export type BallotVia = 'portal' | 'slack'
+
+export interface ReceiptSource {
+  personId: string
+  /** when the receipt was written */
+  at: string
+  via: BallotVia | null
+  /** for a Slack ballot: a reaction on the vote post, or a thread reply that is just the mark */
+  mark: 'reaction' | 'reply' | null
+  /** for a Slack ballot: the permalink to the post or the reply */
+  ref: string | null
+}
+
+export interface RosterTurnoutRow {
+  personId: string
+  name: string
+  voted: boolean
+  at: string | null
+  via: BallotVia | null
+  mark: 'reaction' | 'reply' | null
+  ref: string | null
+}
+
+/**
+ * Who on the frozen roster has voted, when and how (portal or a Slack mark, with its link),
+ * for the managers, so they can chase the ones who have not (Snorre 2026-12-16). Never the
+ * choice: it is built from the receipts, the named half, and nothing here can reach the
+ * secret ballots. Roster order (by name). A receipt from someone not on the roster cannot
+ * exist (the cast checks it) and is ignored rather than shown.
+ */
+export function rosterTurnout(
+  roster: { person_id: string; name: string }[],
+  receipts: ReceiptSource[],
+): { rows: RosterTurnoutRow[]; voted: number; notVoted: number } {
+  const byPerson = new Map(receipts.map((r) => [r.personId, r]))
+  const rows = roster.map((p) => {
+    const r = byPerson.get(p.person_id)
+    return {
+      personId: p.person_id,
+      name: p.name,
+      voted: Boolean(r),
+      at: r?.at ?? null,
+      via: r?.via ?? null,
+      mark: r?.via === 'slack' ? (r.mark ?? null) : null,
+      ref: r?.via === 'slack' ? (r.ref ?? null) : null,
+    }
+  })
+  const voted = rows.filter((r) => r.voted).length
+  return { rows, voted, notVoted: rows.length - voted }
+}

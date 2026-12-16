@@ -1661,7 +1661,15 @@
       "notesTitle": "Notes from the voters",
       "notesHint": "Shown with the vote they came with, without the author, in no particular order.",
       "notesNone": "No voter left a note.",
-      "notesLater": "The notes show here once the vote is closed."
+      "notesLater": "The notes show here once the vote is closed.",
+      "turnoutTitle": "Who has voted ({voted} of {roster})",
+      "turnoutHint": "Only you see this: who has voted, when and how. Never what they voted.",
+      "notVoted": "Not voted yet",
+      "votedAt": "Voted {date}",
+      "viaPortal": "in the portal",
+      "viaSlackReaction": "with a reaction in Slack",
+      "viaSlackReply": "with a reply in Slack",
+      "viaUnknown": "channel not recorded"
     },
     "roles": {
       "title": "Who votes",

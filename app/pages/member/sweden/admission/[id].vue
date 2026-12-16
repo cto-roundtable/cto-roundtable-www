@@ -148,6 +148,30 @@
           <v-btn variant="outlined" :loading="saving" data-test="sweden-admission-close" @click="act('close')">{{ t('swedenAdmission.manager.closeNow') }}</v-btn>
           <v-btn variant="text" :disabled="saving" @click="act('cancel')">{{ t('swedenAdmission.manager.cancel') }}</v-btn>
         </div>
+        <h3 class="section-title" style="font-size: 1rem;">
+          {{ t('swedenAdmission.manager.turnoutTitle', { voted: vote.manager.turnout.voted, roster: vote.manager.turnout.rows.length }) }}
+        </h3>
+        <p class="meta mb-2">{{ t('swedenAdmission.manager.turnoutHint') }}</p>
+        <div class="turnout mb-5" data-test="sweden-admission-turnout">
+          <div
+            v-for="r in vote.manager.turnout.rows"
+            :key="r.personId"
+            class="turnout-row"
+            :data-test="r.voted ? 'sweden-admission-turnout-voted' : 'sweden-admission-turnout-missing'"
+          >
+            <span class="turnout-name">{{ r.name }}</span>
+            <span v-if="!r.voted" class="tag">{{ t('swedenAdmission.manager.notVoted') }}</span>
+            <span v-else class="meta">
+              {{ t('swedenAdmission.manager.votedAt', { date: format(r.at!, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) }}
+              ·
+              <template v-if="r.via === 'portal'">{{ t('swedenAdmission.manager.viaPortal') }}</template>
+              <a v-else-if="r.via === 'slack' && r.ref" :href="r.ref" target="_blank" rel="noopener" class="link">{{
+                t(r.mark === 'reply' ? 'swedenAdmission.manager.viaSlackReply' : 'swedenAdmission.manager.viaSlackReaction')
+              }}</a>
+              <template v-else>{{ t('swedenAdmission.manager.viaUnknown') }}</template>
+            </span>
+          </div>
+        </div>
         <h3 class="section-title" style="font-size: 1rem;">{{ t('swedenAdmission.manager.notesTitle') }}</h3>
         <template v-if="vote.manager.notes">
           <p v-if="vote.manager.notes.length === 0" class="meta mb-0">{{ t('swedenAdmission.manager.notesNone') }}</p>
@@ -209,7 +233,25 @@ interface FullVote {
   }
   managerNote: string | null
   openedBy: string
-  manager: { closedBy: string | null; joinStatus: string; notes: { choice: Choice; note: string }[] | null } | null
+  manager: {
+    closedBy: string | null
+    joinStatus: string
+    notes: { choice: Choice; note: string }[] | null
+    // Who on the roster has voted, when and how (rosterTurnout in swedenAdmissionRules.ts). Never the choice.
+    turnout: {
+      voted: number
+      notVoted: number
+      rows: {
+        personId: string
+        name: string
+        voted: boolean
+        at: string | null
+        via: 'portal' | 'slack' | null
+        mark: 'reaction' | 'reply' | null
+        ref: string | null
+      }[]
+    }
+  } | null
 }
 type Vote = LimitedVote | FullVote
 
@@ -221,7 +263,7 @@ const { t } = useI18n()
 // and the application stays open: not Norway's "not admitted, no votes cast".
 const outcomeLabel = (o: string) =>
   o === 'no_votes' ? t('swedenAdmission.outcome.noDecision') : t(`admission.outcome.${o}`)
-const { formatDate } = useLocaleDate()
+const { formatDate, format } = useLocaleDate()
 const { session, checked } = useAuthSession()
 const { canView, preview } = useSwedenAdmissionFlag()
 const route = useRoute()
@@ -401,6 +443,18 @@ watchEffect(() => {
 }
 .outcome-tie {
   color: #d1c4e9;
+}
+.turnout-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid #2a2a2a;
+}
+.turnout-name {
+  color: #eee;
+  min-width: 180px;
 }
 .tag {
   font-size: 12px;

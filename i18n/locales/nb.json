@@ -1661,7 +1661,15 @@
       "notesTitle": "Notater fra de som stemte",
       "notesHint": "Vist med stemmen de fulgte, uten navn, i tilfeldig rekkefølge.",
       "notesNone": "Ingen skrev et notat.",
-      "notesLater": "Notatene vises her når avstemningen er stengt."
+      "notesLater": "Notatene vises her når avstemningen er stengt.",
+      "turnoutTitle": "Hvem har stemt ({voted} av {roster})",
+      "turnoutHint": "Bare dere ser dette: hvem som har stemt, når og hvordan. Aldri hva de stemte.",
+      "notVoted": "Ikke stemt ennå",
+      "votedAt": "Stemte {date}",
+      "viaPortal": "i portalen",
+      "viaSlackReaction": "med en reaksjon i Slack",
+      "viaSlackReply": "med et svar i Slack",
+      "viaUnknown": "kanal ikke registrert"
     },
     "roles": {
       "title": "Hvem stemmer",

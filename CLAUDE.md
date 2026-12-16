@@ -628,6 +628,14 @@ reads the other. hq migration 051, on top of 050's tables.
   `swedenAdmissionRules.ts`): the candidate's name, state, window and turnout, and why they have
   no ballot. No managers' note, no applicant details, no counts, no notes. The list shows them
   the running votes only. Anyone else: the 404. The nav stays voters and managers.
+- **Who has voted** (Snorre 2026-12-16: the managers chase the ones who have not): the managers'
+  panel on a vote lists the frozen roster with who has voted, when and how (`rosterTurnout` in
+  `swedenAdmissionRules.ts`), while it runs and after. Never the choice: it reads the receipts and
+  hq 055's `admission_ballot_sources` (one append-only row per receipt: `portal`, or `slack` with
+  the mark's permalink), never `admission_secret_ballots`. The portal writes its row in the cast
+  transaction once 055 exists; the `sweden-slack-votes` job (hq `infrastructure/scheduler/`) turns
+  a ✅/❌ on the vote's Slack post into a ballot and writes the `slack` row. A receipt without a row
+  (cast before 055) shows "kanal ikke registrert".
 - **The wall**: all Sweden SQL is in `server/utils/swedenAdmission.ts`, every query scoped to
   `roster_group = 'roundtable-sweden'`; every query in `admission.ts` is scoped to
   `'cto-roundtable'`, so Norway's list, finalize, close, cancel and lot never see a Sweden vote.
