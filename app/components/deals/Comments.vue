@@ -38,7 +38,10 @@
       <article v-for="c in comments" :key="c.id" class="comment" :class="{ withdrawn: c.withdrawnAt }">
         <div class="d-flex align-center flex-wrap mb-1" style="gap: 8px;">
           <span class="kind-tag" :class="`kind-${c.kind}`">{{ copy(`kind.${c.kind}`) }}</span>
+          <span v-if="c.agent" class="kind-tag kind-agent">{{ t('invest.comments.agentTag') }}</span>
           <span class="meta">{{ byline(c) }}</span>
+          <!-- A pin on a document (the deck): where, and a link to it on its page. -->
+          <NuxtLink v-if="c.place" :to="placeLink(c)" class="place-link">{{ placeText(c) }}</NuxtLink>
         </div>
         <p class="c-body">{{ c.body }}</p>
         <p v-if="c.withdrawnAt" class="meta">{{ t('deals.comments.withdrawnOn', { date: formatDate(c.withdrawnAt, 'short') }) }}</p>
@@ -73,6 +76,10 @@ interface Comment {
   withdrawnAt: string | null
   mine: boolean
   author?: { id: string; name: string }
+  /** an agent wrote it (committee only), shown as the agent */
+  agent?: { name: string }
+  place?: { documentKey: string; documentTitle: string; version: number; page: number | null } | null
+  replies?: number
 }
 
 const props = defineProps<{ slug: string; comments: Comment[]; isCommittee: boolean; followUp?: boolean }>()
@@ -144,8 +151,19 @@ async function withdraw(c: Comment) {
 
 function byline(c: Comment) {
   const date = formatDate(c.createdAt, 'short')
+  if (c.agent) return t('deals.comments.by', { name: c.agent.name, date })
   if (c.author) return t('deals.comments.by', { name: c.author.name, date })
   return date
+}
+
+function placeText(c: Comment) {
+  const p = c.place!
+  const where = p.page ? t('invest.comments.inline.onPage', { n: p.page }) : t('invest.comments.inline.wholeDocument')
+  return `${p.documentTitle} · ${where}`
+}
+
+function placeLink(c: Comment) {
+  return `/member/caser/${props.slug}/dokument/${c.place!.documentKey}?thread=${c.id}`
 }
 </script>
 
@@ -162,6 +180,16 @@ function byline(c: Comment) {
 .meta {
   color: #888;
   font-size: 13px;
+}
+.place-link {
+  color: #ccc;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.kind-agent {
+  color: #ffcc80;
+  border-color: rgba(255, 204, 128, 0.6);
 }
 .ok-note {
   color: #81c784;

@@ -652,7 +652,9 @@
         "updates": "Investor updates from {name}",
         "qaTitle": "Questions on status",
         "inputTitle": "Follow-up"
-      }
+      },
+      "docCommentable": "open to comments",
+      "docRaw": "Download the file"
     },
     "qa": {
       "title": "Questions and answers",
@@ -932,6 +934,18 @@
         "mentioned_by_network": "Tip from the network",
         "mass_db": "From a database"
       }
+    },
+    "deck": {
+      "back": "Back",
+      "loading": "Loading …",
+      "missing": "Could not find the document, or it is not shared with you yet.",
+      "failed": "Could not show the pages of the document.",
+      "rendering": "Preparing page {n} of {count}",
+      "commentWhole": "Comment on the whole document",
+      "toggleHint": "Switch on, then tap where on the page you want to comment",
+      "noteCommittee": "Comments on the document: {n}, from agents: {agents}. You see them all, with names. A member sees only their own.",
+      "noteMember": "The committee sees what you write here, with your name. The other members do not.",
+      "cut": "Showing the first {n} of {count} pages. Download the file for the rest."
     }
   },
   "invest": {
@@ -1082,8 +1096,12 @@
         "wholeSlide": "the whole slide",
         "close": "Close",
         "cancel": "Cancel",
-        "sent": "Sent."
-      }
+        "sent": "Sent.",
+        "onPage": "Page {n}",
+        "wholeDocument": "The whole document",
+        "wholeDocumentTitle": "Comment on the whole document"
+      },
+      "agentTag": "Agent"
     },
     "session": {
       "heading": "Want to hear more first?",

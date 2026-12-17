@@ -26,6 +26,7 @@
     "@simplewebauthn/browser": "^13.3.0",
     "@simplewebauthn/server": "^13.3.3",
     "nuxt": "^4.4.2",
+    "pdfjs-dist": "6.5.438",
     "pdfkit": "^0.15.2",
     "posthog-js": "^1.364.1",
     "posthog-node": "^5.39.4",

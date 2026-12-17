@@ -25,19 +25,29 @@ export interface CaseComment {
   mine: boolean
   /** staff only */
   author?: { id: string; name: string }
+  /** staff only: an agent wrote it (hq migration 056), shown as the agent, never as a person */
+  agent?: { name: string }
+  /** a pin on a document (a deck): which document version and page; null = on the case */
+  place: { documentKey: string; documentTitle: string; version: number; page: number | null } | null
+  /** replies in its thread (only the committee replies), not withdrawn */
+  replies: number
 }
 
 /**
  * The comments on a case this viewer may see, newest first: staff get all with
- * names (withdrawn ones included, marked), a member gets their own.
+ * names (withdrawn ones included, marked), a member gets their own. Pins on a
+ * document (056) are here too, with their place; replies stay in their thread.
  */
 export async function listCaseComments(viewer: CaseViewer, dealId: string): Promise<CaseComment[]> {
   const sql = useDatabase()
   const rows = await sql`
-    SELECT c.id, c.kind, c.body, c.created_at, c.withdrawn_at, c.author_person_id, p.name AS author_name
+    SELECT c.id, c.kind, c.body, c.created_at, c.withdrawn_at, c.author_person_id, p.name AS author_name,
+           c.by_kind, c.agent_ref, c.page, d.key AS doc_key, d.title AS doc_title, d.version AS doc_version,
+           (SELECT COUNT(*)::int FROM deal_comments r WHERE r.parent_id = c.id AND r.withdrawn_at IS NULL) AS replies
     FROM deal_comments c
-    JOIN persons p ON p.id = c.author_person_id
-    WHERE c.deal_id = ${dealId}
+    LEFT JOIN persons p ON p.id = c.author_person_id
+    LEFT JOIN deal_documents d ON d.id = c.document_id
+    WHERE c.deal_id = ${dealId} AND c.parent_id IS NULL
       AND (${viewer.isCommittee} OR c.author_person_id = ${viewer.personId})
     ORDER BY c.created_at DESC
   `
@@ -47,8 +57,13 @@ export async function listCaseComments(viewer: CaseViewer, dealId: string): Prom
     body: r.body,
     createdAt: r.created_at,
     withdrawnAt: r.withdrawn_at,
-    mine: r.author_person_id === viewer.personId,
-    ...(viewer.isCommittee ? { author: { id: r.author_person_id, name: r.author_name } } : {}),
+    mine: r.author_person_id !== null && r.author_person_id === viewer.personId,
+    ...(viewer.isCommittee && r.by_kind !== 'agent' ? { author: { id: r.author_person_id, name: r.author_name } } : {}),
+    ...(viewer.isCommittee && r.by_kind === 'agent' ? { agent: { name: r.agent_ref } } : {}),
+    place: r.doc_key
+      ? { documentKey: r.doc_key, documentTitle: r.doc_title, version: r.doc_version, page: r.page ?? null }
+      : null,
+    replies: r.replies,
   }))
 }
 
