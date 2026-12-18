@@ -148,6 +148,20 @@
           <v-btn variant="outlined" :loading="saving" data-test="sweden-admission-close" @click="act('close')">{{ t('swedenAdmission.manager.closeNow') }}</v-btn>
           <v-btn variant="text" :disabled="saving" @click="act('cancel')">{{ t('swedenAdmission.manager.cancel') }}</v-btn>
         </div>
+        <!-- Where it stands while it runs: the managers only (liveCountVisible) -->
+        <template v-if="vote.manager.live">
+          <h3 class="section-title" style="font-size: 1rem;">{{ t('swedenAdmission.manager.liveTitle') }}</h3>
+          <div class="counts mb-2" data-test="sweden-admission-live">
+            <div><span class="count">{{ vote.manager.live.yes }}</span><span class="label">{{ t('admission.choice.yes') }}</span></div>
+            <div><span class="count">{{ vote.manager.live.no }}</span><span class="label">{{ t('admission.choice.no') }}</span></div>
+            <div><span class="count">{{ vote.manager.live.blank }}</span><span class="label">{{ t('admission.choice.blank') }}</span></div>
+          </div>
+          <p class="meta mb-1" data-test="sweden-admission-live-outcome">
+            {{ t('swedenAdmission.manager.liveIfClosed', { outcome: outcomeLabel(vote.manager.live.ifClosedNow) }) }}
+            <template v-if="vote.manager.live.needed !== null"> {{ t('swedenAdmission.result.needed', { n: vote.manager.live.needed }) }}</template>
+          </p>
+          <p class="meta mb-5">{{ t('swedenAdmission.manager.liveHint') }}</p>
+        </template>
         <h3 class="section-title" style="font-size: 1rem;">
           {{ t('swedenAdmission.manager.turnoutTitle', { voted: vote.manager.turnout.voted, roster: vote.manager.turnout.rows.length }) }}
         </h3>
@@ -237,6 +251,8 @@ interface FullVote {
     closedBy: string | null
     joinStatus: string
     notes: { choice: Choice; note: string }[] | null
+    // The running count while it is open (liveCountVisible), else null.
+    live: { yes: number; no: number; blank: number; ifClosedNow: string; needed: number | null } | null
     // Who on the roster has voted, when and how (rosterTurnout in swedenAdmissionRules.ts). Never the choice.
     turnout: {
       voted: number

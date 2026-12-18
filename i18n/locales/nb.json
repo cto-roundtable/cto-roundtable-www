@@ -1669,7 +1669,10 @@
       "viaPortal": "i portalen",
       "viaSlackReaction": "med en reaksjon i Slack",
       "viaSlackReply": "med et svar i Slack",
-      "viaUnknown": "kanal ikke registrert"
+      "viaUnknown": "kanal ikke registrert",
+      "liveTitle": "Slik står det nå",
+      "liveIfClosed": "Stenges den nå: {outcome}.",
+      "liveHint": "Bare dere ser tallene mens avstemningen går. Velgerne ser dem først når den er stengt."
     },
     "roles": {
       "title": "Hvem stemmer",

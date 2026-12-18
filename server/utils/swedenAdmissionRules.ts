@@ -84,11 +84,43 @@ export function swedenJoinRequestStatusAfter(outcome: Outcome): 'accepted' | 're
 
 /**
  * Who reads the notes, and when: a manager, once the vote is closed. Not while it runs:
- * a note says which way it is going, both managers are voters too, and nobody sees the
- * direction of a running vote (the same rule as the tally). Never another voter.
+ * a note is free text that can name its writer, and with the who-voted list beside it a
+ * running note would say who wrote what. Never another voter.
  */
 export function notesVisible(viewer: { isManager: boolean }, state: 'open' | 'due' | 'closed' | 'cancelled'): boolean {
   return viewer.isManager && state === 'closed'
+}
+
+/**
+ * Who sees the running count (yes, no, blank) while a vote is open: the managers only
+ * (Snorre 2026-12-16: "Yes i want to see the running yes and nos please"), to know where
+ * it stands and whom to chase. Voters and outsiders see no numbers until it is closed.
+ * Once closed, everyone on the roster sees the stored result, so this is open-only.
+ *
+ * What it costs: with a handful of voters, the count next to the who-voted list lets a
+ * manager who looks between two ballots tell how the second one voted. Put to Snorre in
+ * the PR that added it (2026-12-16). Norway's admission vote and the deal votes are not changed by this.
+ */
+export function liveCountVisible(
+  viewer: { isManager: boolean },
+  state: 'open' | 'due' | 'closed' | 'cancelled',
+): boolean {
+  return viewer.isManager && state === 'open'
+}
+
+/**
+ * The running count of an open vote, and what it would decide if it closed now (the same
+ * count closeSwedenVote stores). `needed` is the yes it takes at today's yes + no.
+ */
+export function runningCount(rosterIds: string[], receiptIds: string[], choices: MeetingChoice[]) {
+  const { counts, decision } = countSwedenAdmission(rosterIds, receiptIds, choices)
+  return {
+    yes: counts.yes,
+    no: counts.no,
+    blank: counts.blank,
+    ifClosedNow: decision.outcome,
+    needed: decision.outcome === 'no_votes' ? null : decision.needed,
+  }
 }
 
 /**

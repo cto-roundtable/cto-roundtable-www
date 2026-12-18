@@ -1669,7 +1669,10 @@
       "viaPortal": "in the portal",
       "viaSlackReaction": "with a reaction in Slack",
       "viaSlackReply": "with a reply in Slack",
-      "viaUnknown": "channel not recorded"
+      "viaUnknown": "channel not recorded",
+      "liveTitle": "Where it stands now",
+      "liveIfClosed": "If closed now: {outcome}.",
+      "liveHint": "Only you see the numbers while the vote runs. The voters see them once it is closed."
     },
     "roles": {
       "title": "Who votes",
