@@ -19,7 +19,7 @@
  * The owner is the person who answers for what the agent does. They must be an
  * active member of `styret` now, and stay one: the portal checks that on every
  * request, so leaving the board disables the token without a revoke. A token with
- * deals:read, comments:read or qa:read also needs an owner in `current-komite`
+ * deals:read, comments:read, qa:read or comments:write also needs an owner in `current-komite`
  * (dc-61 H2, COMMITTEE_SCOPES in server/utils/apiTokens.ts).
  *
  * Tokens are revoked, never deleted: api_audit_log names them. See
@@ -42,11 +42,12 @@ const SCOPES = [
   'digests:write',
   'qa:read',
   'qa:write',
+  'comments:write',
 ]
 const BOARD_GROUP = 'styret'
 const COMMITTEE_GROUP = 'current-komite'
 /** COMMITTEE_SCOPES in server/utils/apiTokens.ts: these need an owner on the committee. */
-const COMMITTEE_SCOPES = ['deals:read', 'comments:read', 'qa:read']
+const COMMITTEE_SCOPES = ['deals:read', 'comments:read', 'qa:read', 'comments:write']
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const log = (...a) => console.error(...a)

@@ -41,11 +41,13 @@ export const API_SCOPES = [
   'digests:write',
   'qa:read',
   'qa:write',
+  // An agent's comment on a case document, a deck (hq migration 056).
+  'comments:write',
 ] as const
 export type ApiScope = (typeof API_SCOPES)[number]
 
 /** Scopes only a token owned by a committee member (`current-komite`) can use or be granted (dc-61 H2). */
-export const COMMITTEE_SCOPES: readonly ApiScope[] = ['deals:read', 'comments:read', 'qa:read']
+export const COMMITTEE_SCOPES: readonly ApiScope[] = ['deals:read', 'comments:read', 'qa:read', 'comments:write']
 
 export function needsCommittee(scopes: readonly string[]): boolean {
   return scopes.some((s) => (COMMITTEE_SCOPES as readonly string[]).includes(s))

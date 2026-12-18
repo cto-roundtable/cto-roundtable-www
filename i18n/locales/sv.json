@@ -652,7 +652,9 @@
         "updates": "Investeraruppdateringar från {name}",
         "qaTitle": "Frågor om status",
         "inputTitle": "Uppföljning"
-      }
+      },
+      "docCommentable": "kan kommenteras",
+      "docRaw": "Ladda ner filen"
     },
     "qa": {
       "title": "Frågor och svar",
@@ -932,6 +934,18 @@
         "mentioned_by_network": "Tips från nätverket",
         "mass_db": "Från en databas"
       }
+    },
+    "deck": {
+      "back": "Tillbaka",
+      "loading": "Laddar …",
+      "missing": "Hittade inte dokumentet, eller så är det inte delat med dig ännu.",
+      "failed": "Kunde inte visa sidorna i dokumentet.",
+      "rendering": "Förbereder sida {n} av {count}",
+      "commentWhole": "Kommentera hela dokumentet",
+      "toggleHint": "Slå på och tryck där på sidan du vill kommentera",
+      "noteCommittee": "Kommentarer på dokumentet: {n}, av dem från agenter: {agents}. Du ser alla, med namn. En medlem ser bara sina egna.",
+      "noteMember": "Kommittén ser det du skriver här, med ditt namn. De andra medlemmarna ser det inte.",
+      "cut": "Visar de första {n} av {count} sidorna. Ladda ner filen för resten."
     }
   },
   "invest": {
@@ -1082,8 +1096,12 @@
         "wholeSlide": "hela bilden",
         "close": "Stäng",
         "cancel": "Avbryt",
-        "sent": "Skickat."
-      }
+        "sent": "Skickat.",
+        "onPage": "Sida {n}",
+        "wholeDocument": "Hela dokumentet",
+        "wholeDocumentTitle": "Kommentar till hela dokumentet"
+      },
+      "agentTag": "Agent"
     },
     "session": {
       "heading": "Vill du höra mer först?",

@@ -206,14 +206,15 @@ browser session or the shared `INGEST_API_KEY`. Each agent has its own bearer to
 token's sha256 is stored (`api_tokens`, hq migration 026), so a request is a hash
 lookup. Scopes: `events:read`, `events:write`, `surveys:read`, `surveys:write`, and for
 deal votes `deals:read`, `deals:write`, `rounds:write`, `comments:read`, `digests:write`,
-`qa:read`, `qa:write` (hq migration 032). The general meeting needs no scope (below):
+`qa:read`, `qa:write` (hq migration 032), and `comments:write` for an agent's comment on a
+case document (hq migration 056). The general meeting needs no scope (below):
 `meetings:read`/`meetings:write` from hq migration 047 are still allowed by the CHECK but
 unused, and no login can ask for them.
 
 - **The gate** is `requireApiToken` in `server/utils/apiTokens.ts`, checked on every
   request: not revoked, not expired, the owner an active `styret` member right now
   (leaving the board disables every token you answer for), and the route's scope.
-  `deals:read`, `comments:read` and `qa:read` (`COMMITTEE_SCOPES`) also need the owner
+  `deals:read`, `comments:read`, `qa:read` and `comments:write` (`COMMITTEE_SCOPES`) also need the owner
   in `current-komite` (dc-61 H2, 2026-10-30): they read every case, named ballot and
   comment across the SPVs. The device approval and the mint script refuse them for an
   approver or owner who is not on the committee.
@@ -369,6 +370,28 @@ and `decisions/2026-10-22-vote-model.md` in the ctori-4 project (huddle). Schema
   member sees only their own and can withdraw it (the row is kept). Nothing is sealed
   in the database (decision 2026-10-22 §5, which replaced the plan's anonymous
   comments). The digest agent reads them with names.
+- **Commentable documents** (`/member/caser/<slug>/dokument/<key>`, hq migration 056; Snorre
+  2026-12-17: "commentable pitch deck as we did with our own tool, where both humans and agents
+  can comment"). A PDF in "Materialet" (a founder's `deck`, the memo) opens here instead of as a
+  file (the raw file is the row's download icon and the toolbar's). The pages are drawn in the
+  browser with pdf.js (pinned `pdfjs-dist`, its worker, no text, annotation or scripting layer)
+  into JPEGs, and `DocumentViewer` frames a page of ours with them (`app/utils/pdfPages.ts`,
+  its `html` prop): the founder's bytes never reach the frame. The frame script for pins is ours
+  too (`pdfPinsScript`), not the review-kit bridge, which pins to a block and would put every pin
+  in a picture's corner; it speaks the bridge's `{hb: 1}` protocol, so `InvestDeckCommentLayer`
+  (with `kinds`, `kindPrefix`, `visibilities`, `unit="page"`) and `useCaseDocumentComments`
+  (the shape of `useDocumentComments`) run it unchanged. A pin is a `deal_comments` row with
+  `document_id` (the version), `page` and `target.point` (% of the PAGE), so it is input on the
+  case like any comment: the committee sees every thread with names, a member only their own,
+  in the case's input list too (with its place); nothing is "for alle" on a case. Only the
+  committee replies (`kind 'reply'`, `parent_id`; `/api/member/deals/:slug/comments/:id/reply`).
+  An agent posts with `POST /api/admin/deals/:slug/documents/:key/comments` (`comments:write`,
+  a committee scope; `{body, page?, point?: {x, y}, kind?, version?}`): `by_kind 'agent'`,
+  `agent_ref` = its token's name, `api_token_id`, no person, shown labelled "Agent" to the
+  committee only. Gate: `requireCaseDocument` (the case, then `materialShared`, then the key),
+  rules pure in `server/utils/caseDeckRules.ts` (`tests/unit/case-deck.test.ts`), SQL in
+  `server/utils/dealDocumentComments.ts`. e2e: `e2e/case-deck.spec.ts`. Not yet: words on a PDF
+  page cannot be selected (images), and pins on an older version are listed, not drawn.
 - **Digests** (`server/utils/dealDigests.ts`, `deal_digests`): the `deal-digest` job
   reads comments with names (`GET /api/admin/comments`) and posts a summary with
   themes, new information and questions for the founder
@@ -487,8 +510,9 @@ and `decisions/2026-10-22-vote-model.md` in the ctori-4 project (huddle). Schema
   `rounds/:id/protocol` (GET, the PDF); `/api/admin/comments` (GET, with names),
   `deals/:slug/digests` (GET, POST); `/api/admin/pipeline-digests` (GET, POST),
   `pipeline-digests/source` (GET), `pipeline-digests/:id` (GET, PATCH slackRef),
-  `pipeline-digests/:id/send` (POST). Scopes `deals:read deals:write rounds:write
-  comments:read digests:write qa:read qa:write`. The route list with request and
+  `pipeline-digests/:id/send` (POST); `deals/:slug/documents/:key/comments` (POST, an agent's
+  comment on a document). Scopes `deals:read deals:write rounds:write
+  comments:read comments:write digests:write qa:read qa:write`. The route list with request and
   response JSON is memory `votes/admin-api.md` in ctori-4; `ctr` calls only what
   it lists.
 - i18n keys live under `deals.*` (and `nav.deals`).

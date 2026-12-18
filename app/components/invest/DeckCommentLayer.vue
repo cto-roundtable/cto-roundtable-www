@@ -15,10 +15,10 @@
         <blockquote v-if="panel.draft.quote" class="quote">{{ panel.draft.quote }}</blockquote>
         <v-chip-group v-model="kind" mandatory selected-class="on" class="mb-1">
           <v-chip v-for="k in kinds" :key="k" :value="k" variant="outlined" size="small" class="opt">
-            {{ t(`invest.comments.kind.${k}`) }}
+            {{ t(`${kindPrefix}.${k}`) }}
           </v-chip>
         </v-chip-group>
-        <v-chip-group v-model="visibility" mandatory selected-class="on">
+        <v-chip-group v-if="visibilities.length > 1" v-model="visibility" mandatory selected-class="on">
           <v-chip v-for="v in visibilities" :key="v" :value="v" variant="outlined" size="small" class="opt">
             {{ t(`invest.comments.visibility.${v}`) }}
           </v-chip>
@@ -27,7 +27,7 @@
         <v-textarea
           ref="input"
           v-model="draft"
-          :label="kind === 'question' ? t('invest.comments.bodyQuestion') : t('invest.comments.bodyComment')"
+          :label="kind === 'comment' ? t('invest.comments.bodyComment') : t('invest.comments.bodyQuestion')"
           rows="3"
           auto-grow
           variant="outlined"
@@ -46,7 +46,10 @@
       <!-- A thread: from its marker, or from a link (?thread=). -->
       <template v-else-if="thread">
         <div class="d-flex align-center flex-wrap mb-1" style="gap: 8px;">
-          <span class="kind-tag" :class="`kind-${thread.kind}`">{{ t(`invest.comments.kind.${thread.kind}`) }}</span>
+          <span class="kind-tag" :class="thread.kind === 'comment' ? 'kind-comment' : 'kind-question'">
+            {{ t(`${kindPrefix}.${thread.kind}`) }}
+          </span>
+          <span v-if="thread.agent" class="kind-tag kind-agent">{{ t('invest.comments.agentTag') }}</span>
           <span class="meta">{{ byline(thread) }}</span>
           <span v-if="thread.public" class="chip-public">{{ t('invest.comments.publicChip') }}</span>
           <span v-else-if="thread.mine" class="meta">{{ t('invest.comments.visibility.committee') }}</span>
@@ -70,7 +73,7 @@
         <div v-for="r in thread.replies" :key="r.id" class="reply" :class="{ gone: r.withdrawnAt }">
           <p class="meta reply-by mb-1">
             {{ r.author ? r.author.name : t('invest.comments.committee') }} · {{ formatDate(r.createdAt, 'short') }}
-            <span v-if="canReply" :class="r.public ? 'chip-public' : 'meta'">
+            <span v-if="canReply && visibilities.includes('all')" :class="r.public ? 'chip-public' : 'meta'">
               · {{ r.public ? t('invest.comments.publicChip') : t('invest.comments.privateChip') }}
             </span>
           </p>
@@ -89,6 +92,7 @@
             theme="dark"
           />
           <v-checkbox
+            v-if="visibilities.includes('all')"
             v-model="replyPublic"
             :label="thread.visibility === 'all' ? t('invest.comments.replyPublicOpen') : t('invest.comments.replyPublic')"
             density="compact"
@@ -121,7 +125,12 @@
 // only selected words get the bridge's "Kommenter" chip. With it on, a tap on a block
 // comments on it. Markers are sent for the slide on screen only: a block on a hidden
 // slide has no place to put one.
-import type { CommentVisibility, DocumentComments, DocumentThread } from '~/composables/useDocumentComments'
+import type {
+  CommentVisibility,
+  DocumentComments,
+  DocumentThread,
+  NewDocumentComment,
+} from '~/composables/useDocumentComments'
 
 interface Viewer {
   send: (message: Record<string, unknown>) => void
@@ -138,15 +147,36 @@ interface Draft {
   target: Record<string, unknown> | null
 }
 
-const props = defineProps<{ comments: DocumentComments; viewer: Viewer | null; commenting: boolean }>()
+const props = withDefaults(
+  defineProps<{
+    comments: DocumentComments
+    viewer: Viewer | null
+    commenting: boolean
+    /** The kinds a reader picks from, and where their names are (i18n). The CTORI deck's by default. */
+    kinds?: readonly string[]
+    kindPrefix?: string
+    /** Who may see a comment, as the writer chooses. One choice (a case: the committee) shows no choice. */
+    visibilities?: readonly CommentVisibility[]
+    /** What a place in the document is called: a slide (an HTML deck) or a page (a PDF). */
+    unit?: 'slide' | 'page'
+  }>(),
+  {
+    kinds: () => ['question', 'comment'],
+    kindPrefix: 'invest.comments.kind',
+    visibilities: () => ['committee', 'all'],
+    unit: 'slide',
+  },
+)
 
 const { t } = useI18n()
 const { formatDate } = useLocaleDate()
 const { threads, canReply, version, publicShowsAuthor } = props.comments
 
-const kinds = ['question', 'comment'] as const
-const visibilities = ['committee', 'all'] as const
-const kind = ref<'question' | 'comment'>('comment')
+const kinds = computed(() => props.kinds)
+const visibilities = computed(() => props.visibilities)
+const kindPrefix = computed(() => props.kindPrefix)
+const firstKind = () => (props.kinds.includes('comment') ? 'comment' : (props.kinds[0] ?? 'comment'))
+const kind = ref<string>(firstKind())
 const visibility = ref<CommentVisibility>(props.comments.defaultVisibility.value)
 const draft = ref('')
 const replyDraft = ref('')
@@ -163,9 +193,8 @@ const thread = computed(() =>
 )
 const panelTitle = computed(() => {
   if (panel.value?.kind !== 'new') return t('invest.comments.heading')
-  return panel.value.draft.slide === null && panel.value.draft.anchor === null
-    ? t('invest.questions.askDeckTitle')
-    : t('invest.comments.inline.newTitle')
+  if (panel.value.draft.slide !== null || panel.value.draft.anchor !== null) return t('invest.comments.inline.newTitle')
+  return props.unit === 'page' ? t('invest.comments.inline.wholeDocumentTitle') : t('invest.questions.askDeckTitle')
 })
 const visibilityHint = computed(() => {
   if (visibility.value === 'committee') return t('invest.comments.visibilityHint.committee')
@@ -191,13 +220,17 @@ function slideNumber(slide: string | null): number | null {
 
 function placeText(slide: string | null, whole: boolean) {
   const n = slideNumber(slide)
-  if (n === null) return t('invest.comments.anchorAll')
+  const page = props.unit === 'page'
+  if (n === null) return page ? t('invest.comments.inline.wholeDocument') : t('invest.comments.anchorAll')
+  if (page) return t('invest.comments.inline.onPage', { n })
   const s = t('invest.comments.inline.onSlide', { n })
   return whole ? `${s}, ${t('invest.comments.inline.wholeSlide')}` : s
 }
 
 function byline(th: DocumentThread) {
   const date = formatDate(th.createdAt, 'short')
+  // An agent is named as the agent it is, never as a person (hq migration 056).
+  if (th.agent) return `${th.agent.name} · ${date}`
   return th.author ? `${th.author.name} · ${date}` : date
 }
 
@@ -242,7 +275,7 @@ function pins() {
       exact: th.target && !th.target.level ? th.quote : null,
       prefix: th.target?.prefix ?? '',
       suffix: th.target?.suffix ?? '',
-      who: th.author?.name?.trim().charAt(0) || undefined,
+      who: th.agent ? 'A' : th.author?.name?.trim().charAt(0) || undefined,
     }))
   send2frame({ type: 'pins', pins: list, colors: { bg: '#ffffff', fg: '#111111', done: '#2e7d32', doneFg: '#ffffff' } })
 }
@@ -259,6 +292,7 @@ function openNew(d: Draft) {
   // Every new comment starts at the default ("bare komiteen"): "alle" chosen once must
   // not carry over to the next thing someone writes.
   visibility.value = props.comments.defaultVisibility.value
+  if (!props.kinds.includes(kind.value)) kind.value = firstKind()
   panel.value = { kind: 'new', draft: d }
   nextTick(() => input.value?.focus())
 }
@@ -299,7 +333,8 @@ function onFrame(m: Record<string, unknown>) {
     const point = m.point as Record<string, number> | undefined
     openNew({
       anchor: page ? null : String(m.block),
-      slide: currentSlide(),
+      // A frame that knows the page it was tapped on says so (a PDF's, app/utils/pdfPages.ts).
+      slide: typeof m.slide === 'string' && m.slide ? m.slide : currentSlide(),
       quote: page ? null : typeof m.quote === 'string' && m.quote ? m.quote.slice(0, 300) : null,
       target: { level: (m.level as string) || 'block', ...(point ? { point } : {}) },
     })
@@ -339,7 +374,7 @@ function send() {
   const d = panel.value.draft
   return act('send', async () => {
     const id = await props.comments.add({
-      kind: kind.value,
+      kind: kind.value as NewDocumentComment['kind'],
       visibility: visibility.value,
       body: draft.value,
       anchor: d.anchor,
@@ -365,7 +400,7 @@ function reply() {
 
 /** "Spør om presentasjonen": a question on the deck as a whole (no slide, no anchor). */
 function askWhole() {
-  kind.value = 'question'
+  kind.value = props.kinds.includes('question') ? 'question' : firstKind()
   openNew({ anchor: null, slide: null, quote: null, target: null })
 }
 
@@ -472,6 +507,10 @@ defineExpose({ onFrame, open, askWhole })
 .kind-question {
   color: #90caf9;
   border-color: rgba(144, 202, 249, 0.5);
+}
+.kind-agent {
+  color: #ffcc80;
+  border-color: rgba(255, 204, 128, 0.6);
 }
 .chip-public {
   color: #81c784;

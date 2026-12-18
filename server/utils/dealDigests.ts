@@ -161,15 +161,17 @@ export async function addDigest(dealId: string, body: Record<string, unknown>) {
   return { digest: { id: row.id, createdAt: row.created_at } }
 }
 
-/** GET /api/admin/comments: comments with author names, oldest first, withdrawn left out. */
+/** GET /api/admin/comments: comments with author names (or the agent's), oldest first, withdrawn left out. */
 export async function adminListComments(opts: { since: string | null; slug: string | null; limit: number }) {
   const sql = useDatabase()
   const rows = await sql`
-    SELECT c.id, pd.slug, o.name AS deal_name, c.round_id, c.kind, c.body, c.author_person_id, p.name AS author_name, c.created_at
+    SELECT c.id, pd.slug, o.name AS deal_name, c.round_id, c.kind, c.body, c.author_person_id, p.name AS author_name, c.created_at,
+           c.parent_id, c.by_kind, c.agent_ref, c.page, c.target, d.key AS doc_key, d.version AS doc_version
     FROM deal_comments c
     JOIN pipeline_deals pd ON pd.id = c.deal_id
     JOIN organizations o ON o.id = pd.organization_id
-    JOIN persons p ON p.id = c.author_person_id
+    LEFT JOIN persons p ON p.id = c.author_person_id
+    LEFT JOIN deal_documents d ON d.id = c.document_id
     WHERE c.withdrawn_at IS NULL
       AND (${opts.since}::timestamptz IS NULL OR c.created_at > ${opts.since}::timestamptz)
       AND (${opts.slug}::text IS NULL OR pd.slug = ${opts.slug})
@@ -182,7 +184,15 @@ export async function adminListComments(opts: { since: string | null; slug: stri
     roundId: r.round_id,
     kind: r.kind,
     body: r.body,
-    author: { id: r.author_person_id, name: r.author_name },
+    // An agent's comment (056) has no person: author null, agent its name.
+    author: r.author_person_id ? { id: r.author_person_id, name: r.author_name } : null,
+    byKind: r.by_kind,
+    agent: r.by_kind === 'agent' ? { name: r.agent_ref } : null,
+    // A pin on a document: which version and page, and the point (% of the page) if any.
+    place: r.doc_key
+      ? { document: { key: r.doc_key, version: r.doc_version }, page: r.page ?? null, point: r.target?.point ?? null }
+      : null,
+    parentId: r.parent_id,
     createdAt: r.created_at,
   }))
 }

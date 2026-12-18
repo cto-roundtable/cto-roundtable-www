@@ -69,32 +69,26 @@
           <p v-if="data.deal.materialShared" class="section-intro">{{ t('deals.case.materialIntro') }}</p>
           <p v-if="!data.deal.materialShared" class="section-intro">{{ t('deals.case.materialNotShared') }}</p>
           <p v-else-if="!rawDocs.length && !memo" class="section-intro">{{ t('deals.case.noDocuments') }}</p>
-          <a
+          <DealsDocumentRow
             v-for="d in rawDocs"
             :key="d.id"
+            :slug="slug"
+            :doc="d"
             :href="docHref(d)"
-            target="_blank"
-            rel="noopener"
-            class="doc-row"
-            @click="trackOpen(d)"
-          >
-            <v-icon size="18" class="mr-3 doc-icon" aria-hidden="true">{{ docIcon(d) }}</v-icon>
-            <span class="doc-text">
-              <span class="doc-title">{{ d.title }}</span>
-              <span class="doc-meta">{{ docMeta(d) }}</span>
-            </span>
-            <v-icon size="16" class="doc-open" aria-hidden="true">mdi-open-in-new</v-icon>
-          </a>
+            :meta="docMeta(d)"
+            :icon="docIcon(d)"
+            @open="(how) => trackOpen(d, how)"
+          />
           <template v-if="memo">
             <p class="memo-label">{{ t('deals.case.memoLabel') }}</p>
-            <a :href="docHref(memo)" target="_blank" rel="noopener" class="doc-row" @click="trackOpen(memo)">
-              <v-icon size="18" class="mr-3 doc-icon" aria-hidden="true">{{ docIcon(memo) }}</v-icon>
-              <span class="doc-text">
-                <span class="doc-title">{{ memo.title }}</span>
-                <span class="doc-meta">{{ docMeta(memo) }}</span>
-              </span>
-              <v-icon size="16" class="doc-open" aria-hidden="true">mdi-open-in-new</v-icon>
-            </a>
+            <DealsDocumentRow
+              :slug="slug"
+              :doc="memo"
+              :href="docHref(memo)"
+              :meta="docMeta(memo)"
+              :icon="docIcon(memo)"
+              @open="(how) => trackOpen(memo!, how)"
+            />
           </template>
         </section>
 
@@ -343,8 +337,8 @@ function docMeta(d: CaseDocument) {
   })
 }
 
-function trackOpen(d: CaseDocument) {
-  $posthog?.capture?.('deal_document_opened', { slug, key: d.key, version: d.version })
+function trackOpen(d: CaseDocument, how: 'view' | 'raw' = 'raw') {
+  $posthog?.capture?.('deal_document_opened', { slug, key: d.key, version: d.version, how })
 }
 </script>
 

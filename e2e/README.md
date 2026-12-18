@@ -104,6 +104,14 @@ add `invest-4`; if nobody is in it yet, make it synthetic.
   Phone and desktop screens in `.run/session-times/` (names masked). Run it on its own
   (`--workers=1`, or one spec at a time): it and `session-signup.spec.ts` both set ctori-4's
   status.
+- `case-deck.spec.ts`: a founder's pitch deck on a case, commentable (needs hq migration 056 on
+  the branch and `DEAL_DOCUMENTS_DIR` on the preview server). Uploads a synthetic three-page PDF
+  through the admin API, pins comments on a page and a point as an SPV member and the board,
+  posts as an agent (`comments:write`: 403 for a board-only owner and without the scope), and
+  checks who sees which thread (committee all with names and the agent labelled, a member their
+  own, the 404 when the case or its material is not theirs), replies, the case's input list and
+  `GET /api/admin/comments`. Then the page in a browser, desktop and phone: pages drawn, pins on
+  them, a new pin by a tap. Screens in `.run/case-deck/`.
 - `ctori-faq.spec.ts`: CTORI questions and FAQ, needs hq migration 054 and an FAQ on the
   branch (`DATABASE_URL=<branch> node scripts/invest-faq.mjs import ctori-4 <file> --confirm`;
   the file is member material, never in a repo). Sets ctori-4 to interest ON THE BRANCH and

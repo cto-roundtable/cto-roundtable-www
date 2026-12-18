@@ -114,8 +114,13 @@ const props = withDefaults(
     slides?: boolean
     /** More scripts to run in the frame, after the viewer's own (the comment bridge). */
     scripts?: string[]
+    /**
+     * A document the page made itself (a PDF's pages as images, app/utils/pdfPages.ts): framed
+     * as it is, instead of fetching `src`. `src` stays the raw file, for "open in a new tab".
+     */
+    html?: string
   }>(),
-  { title: '', slides: true, scripts: () => [] },
+  { title: '', slides: true, scripts: () => [], html: '' },
 )
 
 const emit = defineEmits<{
@@ -170,6 +175,15 @@ async function load() {
   ready.value = false
   srcdoc.value = ''
   plain.value = false
+  if (props.html) {
+    srcdoc.value = withDocumentFrame(
+      props.html,
+      { slides: props.slides, start: 0, base: window.location.origin },
+      crypto.randomUUID().replace(/-/g, ''),
+      props.scripts,
+    )
+    return
+  }
   try {
     const res = await fetch(props.src, { credentials: 'same-origin' })
     if (!res.ok) throw new Error(String(res.status))
@@ -271,7 +285,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('fullscreenchange', onFullscreenChange)
   document.documentElement.style.overflow = ''
 })
-watch(() => props.src, load)
+watch(() => [props.src, props.html], load)
 
 defineExpose({ showAnchor, go, post, send, slides, at, mode })
 </script>

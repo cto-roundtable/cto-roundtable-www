@@ -23,9 +23,12 @@ export interface DocumentCommentTarget {
   level?: 'block' | 'box' | 'part' | 'page'
 }
 
+/** The kinds a thread can be: the CTORI deck's, and a case's (comment, founder_question). */
+export type DocumentCommentKind = 'question' | 'comment' | 'founder_question'
+
 export interface DocumentThread {
   id: string
-  kind: 'question' | 'comment'
+  kind: DocumentCommentKind
   visibility: CommentVisibility
   anchor: string | null
   slide: string | null
@@ -40,10 +43,12 @@ export interface DocumentThread {
   public: boolean
   replies: DocumentReply[]
   author?: { name: string }
+  /** An agent wrote it (a case's document, committee only): shown as the agent, not a person. */
+  agent?: { name: string }
 }
 
 export interface NewDocumentComment {
-  kind: 'question' | 'comment'
+  kind: DocumentCommentKind
   visibility: CommentVisibility
   body: string
   slide?: string | null
