@@ -28,6 +28,7 @@
         @changed="refresh"
       />
       <InvestSessionSignupList :rows="data.sessionSignups" />
+      <InvestConfirmationList :slug="data.offering.slug" />
       <InvestInterestAnswers :rows="data.answers" :totals="data.totals" />
       <PortalOfferingVisits :slug="data.offering.slug" />
     </template>

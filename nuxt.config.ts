@@ -109,6 +109,13 @@ export default defineNuxtConfig({
     // Its own switch, so Sweden can go live without Norway and the other way round. Off
     // unless NUXT_ADMISSIONS_SWEDEN_ENABLED is 'true'.
     admissionsSwedenEnabled: process.env.NUXT_ADMISSIONS_SWEDEN_ENABLED || '',
+    // Keys for national ID numbers (server/utils/pii.ts): "1:<base64 32 bytes>[,2:...]", the
+    // highest version encrypts. From Secret Manager `www-pii-key` on Cloud Run only, never in
+    // a box env. Empty = the ID field is not offered and nothing can be decrypted.
+    piiKeys: process.env.NUXT_PII_KEYS || '',
+    // Who may decrypt them (the stiftelse export): comma separated person ids. Set in tofu, not
+    // in the database, so a row an agent can write cannot grant reading. Snorre only (2026-12-21).
+    piiReaderPersonIds: process.env.NUXT_PII_READER_PERSON_IDS || '',
     public: {
       posthogToken: process.env.POSTHOG_TOKEN || '',
       posthogHost: process.env.POSTHOG_HOST || 'https://eu.i.posthog.com',
