@@ -30,3 +30,19 @@ variable "image_tag" {
   type        = string
   default     = "latest"
 }
+
+variable "pii_enabled" {
+  description = <<-EOT
+    Wire NUXT_PII_KEYS (secret www-pii-key) and NUXT_PII_READER_PERSON_IDS into the
+    service. Leave false until www-pii-key has its first version (main.tf, "National
+    ID numbers"): a revision pointing at a secret with no version does not start.
+  EOT
+  type        = bool
+  default     = false
+}
+
+variable "pii_reader_person_ids" {
+  description = "persons.id of who may decrypt national ID numbers (the stiftelse export). Snorre only (2026-12-21)."
+  type        = list(string)
+  default     = ["ffef15b7-b23e-4fde-bbf2-69e2e177c56b"]
+}

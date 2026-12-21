@@ -10,6 +10,17 @@
         <p class="intro">{{ t('invest.intro') }}</p>
       </header>
 
+      <!-- The binding confirmation (ctori-4 formation, 2026-12-21): first on the page while it is
+           open, for a yes or maybe (and the committee's preview). It hides the interest form. -->
+      <InvestConfirmation
+        :slug="data.offering.slug"
+        :name="data.offering.name"
+        :amount-options="data.offering.amountOptions"
+        :amount-min="data.offering.amountMin"
+        :amount-step="data.offering.amountStep"
+        @shown="confirmationShown = $event"
+      />
+
       <!-- The deck and any other documents, behind login: first on the page (Snorre 2026-12-04) -->
       <section v-if="data.documents.length" class="mb-3">
         <NuxtLink
@@ -73,7 +84,7 @@
         <h2 class="section-title">{{ t('invest.facts.heading') }}</h2>
         <ul class="facts">
           <li v-if="data.offering.minNok">{{ t('invest.facts.minimum', { name: data.offering.name, amount: nok(data.offering.minNok) }) }}</li>
-          <li>{{ t('invest.facts.notBinding') }}</li>
+          <li v-if="data.offering.status !== 'committing'">{{ t('invest.facts.notBinding') }}</li>
           <li v-if="data.offering.interestClosesAt">
             {{ t('invest.facts.closes', { date: formatDate(data.offering.interestClosesAt) }) }}
           </li>
@@ -90,8 +101,8 @@
         </p>
       </section>
 
-      <!-- The member's answer -->
-      <section class="mb-8">
+      <!-- The member's answer (not while the confirmation above stands in for it) -->
+      <section v-if="!confirmationShown" class="mb-8">
         <h2 class="section-title">{{ t('invest.form.heading') }}</h2>
 
         <!-- The cheer: a saved yes gets the full success state, a maybe a softer one. -->
@@ -280,6 +291,8 @@ const loadError = ref(false)
 const saving = ref(false)
 const saveError = ref('')
 const customAmount = ref(false)
+// The confirmation step is on screen (it replaces the interest answer for this member).
+const confirmationShown = ref(false)
 const form = ref<{
   answer: Answer | null
   amountNok: number | null

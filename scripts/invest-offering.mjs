@@ -7,6 +7,7 @@
  *   DATABASE_URL=... node scripts/invest-offering.mjs publish ctori-4 deck ./ctori4-deck.html \
  *     --title "CTO Roundtable Invest 4" [--note "after the committee"] [--by c3440] [--dry-run]
  *   DATABASE_URL=... node scripts/invest-offering.mjs status ctori-4 interest [--confirm]
+ *   DATABASE_URL=... node scripts/invest-offering.mjs board ctori-4 <email> chair|member|deputy|none [--confirm]
  *
  * `show`    the offering, its amount rule, its documents (current versions) and the
  *           interest counts. Names no member.
@@ -15,7 +16,13 @@
  *           HTML, PDF and Markdown only, at most 5 MB.
  * `status`  draft -> interest -> committing -> closed. Opening the interest phase is the
  *           launch: every portal member sees the page and the banner from then on. So
- *           without --confirm it only says what would change.
+ *           without --confirm it only says what would change. `committing` opens the binding
+ *           confirmation for everyone who said yes or maybe.
+ * `board`   mark who sits on the board of the company being formed
+ *           (invest_subscriptions.board_role, hq 057). A board member is asked for a
+ *           national ID number in the confirmation step (Brreg registers them by it). Only
+ *           on someone with an answer that is not declined. Without --confirm it only says
+ *           what would change.
  */
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -47,7 +54,7 @@ const { positionals, values } = parseArgs({
 
 const [command, slug, ...rest] = positionals
 if (values.help || !command || !slug) {
-  log('Usage: invest-offering.mjs show <slug> | publish <slug> <key> <file> --title "..." | status <slug> <status> [--confirm]')
+  log('Usage: invest-offering.mjs show <slug> | publish <slug> <key> <file> --title "..." | status <slug> <status> [--confirm] | board <slug> <email> <role|none> [--confirm]')
   process.exit(values.help ? 0 : 1)
 }
 if (!process.env.DATABASE_URL) fail('DATABASE_URL is not set')
@@ -111,12 +118,41 @@ if (command === 'show') {
   }
   log(`${slug}: ${offering.status} -> ${next}`)
   if (next === 'interest') log('  every portal member (Norway and Sweden) sees the interest page and the banner from now on')
+  if (next === 'committing') log('  everyone who said yes or maybe sees the BINDING confirmation from now on; the interest answer closes')
   if (!values.confirm) {
     log('  nothing written. Run again with --confirm to do it.')
     process.exit(0)
   }
   await sql`UPDATE invest_offerings SET status = ${next} WHERE id = ${offering.id}`
   log(`ok    ${slug} is now ${next}`)
+} else if (command === 'board') {
+  const [email, role] = rest
+  const ROLES = ['chair', 'member', 'deputy', 'none']
+  if (!email || !ROLES.includes(role)) fail(`board <slug> <email> <${ROLES.join('|')}>`)
+  const [row] = await sql`
+    SELECT s.id, p.name, s.phase, s.board_role
+    FROM contact_infos c
+    JOIN persons p ON p.id = c.person_id
+    JOIN invest_subscriptions s ON s.person_id = p.id AND s.offering_id = ${offering.id}
+    WHERE c.type = 'email' AND lower(c.value) = lower(${email})
+    LIMIT 1`
+  if (!row) fail(`no answer to ${slug} from ${email}`)
+  if (row.phase === 'declined') fail(`${row.name} declined ${slug}`)
+  const next = role === 'none' ? null : role
+  log(`${row.name}: board_role ${row.board_role ?? 'none'} -> ${next ?? 'none'}`)
+  if ((row.board_role ?? null) === next) {
+    log('ok    nothing to change')
+    process.exit(0)
+  }
+  if (!values.confirm) {
+    log('  nothing written. Run again with --confirm to do it.')
+    process.exit(0)
+  }
+  await sql.transaction([
+    sql`SELECT set_config('app.changed_by', ${`script:invest-offering:${values.by ?? 'board'}`}, true)`,
+    sql`UPDATE invest_subscriptions SET board_role = ${next} WHERE id = ${row.id}`,
+  ])
+  log(`ok    ${row.name} is now ${next ?? 'off the board'}`)
 } else {
   fail(`unknown command "${command}"`)
 }

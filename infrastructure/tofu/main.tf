@@ -128,6 +128,39 @@ resource "google_secret_manager_secret_iam_member" "ingest_api_key" {
   member    = "serviceAccount:${google_service_account.www.email}"
 }
 
+# -----------------------------------------------------------------------------
+# National ID numbers (CTORI confirmation step, ctori-4 item formation, Snorre
+# 2026-12-21: "make sure that it's all encrypted ... Only I can see it").
+#
+# www-pii-key holds the AES-256-GCM keys the portal encrypts fødselsnummer /
+# personnummer with before they reach Neon (server/utils/pii.ts). Value format:
+# "1:<base64 of 32 random bytes>" (rotation: "1:<old>,2:<new>"; the highest encrypts).
+# Only the www service account can read it; Neon and every box see ciphertext.
+#
+# Order, so a revision never points at a secret with no version:
+#   1. tofu apply                       (creates the shell + the accessor, no env yet)
+#   2. add the first version, generated in place, never printed:
+#        openssl rand -base64 32 | sed 's/^/1:/' | tr -d '\n' | \
+#          gcloud secrets versions add www-pii-key --data-file=-
+#   3. set pii_enabled = true in terraform.tfvars, tofu apply   (wires NUXT_PII_KEYS
+#      and NUXT_PII_READER_PERSON_IDS into the service)
+# Back up the key outside GCP (Snorre's password manager): without it the stored
+# numbers cannot be read by anyone.
+# -----------------------------------------------------------------------------
+
+resource "google_secret_manager_secret" "pii_key" {
+  secret_id = "www-pii-key"
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_iam_member" "pii_key" {
+  secret_id = google_secret_manager_secret.pii_key.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.www.email}"
+}
+
 resource "google_secret_manager_secret_iam_member" "slack_signing_secret" {
   secret_id = google_secret_manager_secret.slack_signing_secret.id
   role      = "roles/secretmanager.secretAccessor"
@@ -242,6 +275,29 @@ resource "google_cloud_run_v2_service" "www" {
             secret  = google_secret_manager_secret.resend_api_key.secret_id
             version = "latest"
           }
+        }
+      }
+
+      # National ID numbers: only once the key has a version (see www-pii-key above).
+      dynamic "env" {
+        for_each = var.pii_enabled ? [1] : []
+        content {
+          name = "NUXT_PII_KEYS"
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.pii_key.secret_id
+              version = "latest"
+            }
+          }
+        }
+      }
+
+      # Who may decrypt them (the stiftelse export): person ids, not secret. Snorre only.
+      dynamic "env" {
+        for_each = var.pii_enabled ? [1] : []
+        content {
+          name  = "NUXT_PII_READER_PERSON_IDS"
+          value = join(",", var.pii_reader_person_ids)
         }
       }
 

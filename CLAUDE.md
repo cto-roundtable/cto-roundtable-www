@@ -682,7 +682,7 @@ member's answer to it is one `invest_subscriptions` row per offering and person,
 interest → committed → signed → paid (or declined). Schema: hq migrations 031, 041, 043, 049 and 052.
 Design and plan: `research/portal-signup-mapping.md` in the ctori-4 project (huddle).
 Built so far: step 3, the **interest** phase ("er du med, og omtrent hvor mye"), which
-binds nobody.
+binds nobody, and steps 5 + 6, the **binding confirmation** with encrypted ID numbers (below).
 
 - **All SQL is in `server/utils/invest.ts`.** Who sees an offering: every portal member
   in either chapter (decision D6) while it is `interest` or `committing`; only the
@@ -851,6 +851,40 @@ binds nobody.
   member ("Som medlem", "FAQ", "Spørsmål og svar"; the committee also "Komitésiden" and
   "Spørsmål (komiteen)"). A magic-link
   sign-in lands on `/member`, not on the deep link; the banner is what bridges that.
+- **The binding confirmation** (ctori-4 item formation, Snorre 2026-12-21: "bind everyone that
+  said yes into the system ... people missing information will have to fill in"; hq migration
+  057; SQL in `server/utils/investConfirmation.ts`, pure rules in
+  `server/utils/investConfirmationRules.ts`, pinned by `tests/unit/invest-confirmation.test.ts`).
+  Opens when the offering goes `committing` (`invest-offering.mjs status ctori-4 committing`);
+  the committee sees a read-only preview before that. A yes or maybe gets `InvestConfirmation`
+  at the top of `/member/invest/:slug#bekreft` instead of the interest form: prefilled (legal
+  name, amount, vehicle, the holding they own with Brreg's address), and asking ONLY what the
+  stiftelse still needs (`missingFields`: vehicle, holding by org nr, the holding's address,
+  home address for a personal subscriber, phone, the ID number). A Norwegian org nr is looked
+  up in Brreg on the server (`server/utils/brreg.ts`; the name and address saved are Brreg's);
+  a Swedish AB is typed (organisationsnummer Luhn-checked) with "can you sign alone" and a
+  co-signer. Swedes are asked whether they have Swedish BankID (`signing_method`;
+  formation/sweden-signing.md in ctori-4). Confirming sets phase `committed` and
+  `committed_at`, records the tegning documents' sha256 if published (`TEGNING_DOCUMENT_KEYS`),
+  and is refused while anything is missing (except the ID number while no key is configured).
+  After that amount, vehicle and holding are locked here; "Jeg blir ikke med likevel" declines
+  before confirming. **Who must give an ID number is one function, `nationalIdReasons`**:
+  personal subscribers, Swedes and board members (`board_role`, set with
+  `invest-offering.mjs board`); holding subscribers give the org nr instead.
+- **National ID numbers** (decisions/2026-12-21-fnr-only-snorre.md): `server/utils/pii.ts`
+  encrypts with AES-256-GCM before the INSERT into `person_national_ids` (AAD = person, country,
+  kind; `key_version`), with keys from `NUXT_PII_KEYS` (Secret Manager `www-pii-key`, tofu
+  `pii_enabled`). Neon and every box see ciphertext. The member never reads it back (once, the
+  last two digits, right after saving). No key = the field is not offered. Checksums: fnr and
+  D-nummer mod 11, personnummer and samordningsnummer Luhn. **Decrypted in one place**:
+  `GET /api/member/invest/:slug/komite/stiftelse` (the stiftelsesdokument's Stiftere,
+  Aksjetegning and the board, CSV or JSON), only for `NUXT_PII_READER_PERSON_IDS` (Snorre, set
+  in tofu, never in the database), with a sign-in from the last 10 minutes, `no-store`, and one
+  `api_audit_log` row per attempt (scope `pii:decrypt`, refusals included). Not the committee.
+- **The committee's confirmation list** (`InvestConfirmationList` on `/komite`,
+  `GET .../komite/confirmations`): per yes, maybe and committed row, confirmed or not and the
+  missing fields by name, never a value. e2e: `e2e/confirmation.spec.ts` (needs hq 057 on the
+  branch and the preview server started with `NUXT_PII_KEYS` / `NUXT_PII_READER_PERSON_IDS`).
 - **Operating it from a box** (the committee reads answers on its page now):
   `scripts/invest-offering.mjs show|publish|status` with `DATABASE_URL`. `publish`
   writes a new document version (same bytes write nothing). `status <slug> interest`
@@ -896,6 +930,8 @@ person, whatever they answered in the cookie banner. PostHog stays for everythin
 | `POSTHOG_TOKEN` | Public | PostHog analytics |
 | `NUXT_ADMISSIONS_ENABLED` | Server only | Feature flag: member admission votes (`true` = on; unset = hidden) |
 | `NUXT_ADMISSIONS_SWEDEN_ENABLED` | Server only | Feature flag: Sweden admission votes, independent of Norway's (`true` = on; unset = hidden) |
+| `NUXT_PII_KEYS` | Server only | National ID encryption keys, `1:<base64 32 bytes>[,2:...]` (Secret Manager `www-pii-key`). Unset = no ID field |
+| `NUXT_PII_READER_PERSON_IDS` | Server only | Person ids that may decrypt national IDs (the stiftelse export). Snorre only |
 
 See `.env.example` for template.
 
