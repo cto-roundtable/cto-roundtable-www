@@ -1,5 +1,6 @@
-import { type APIRequestContext, expect, test } from '@playwright/test'
-import { anonymous, apiAs, db } from './support/meeting'
+import { type APIRequestContext, expect, request, test } from '@playwright/test'
+import { e2eEnv } from './support/guard'
+import { anonymous, apiAs, branchApiToken, db } from './support/meeting'
 import { cookiesFor, persona } from './support/run'
 
 // Sweden admission votes (roundtable-sweden, hq migration 051) end to end through the API,
@@ -241,6 +242,55 @@ test('only blanks decide nothing: the application stays pending, and a new vote 
     await api.sweden!.post('/api/member/sweden/admission/votes', { data: { joinRequestId: cand.d.joinRequestId } }),
   )
   await json(await api.sweden!.post(`/api/member/sweden/admission/votes/${again.id}/cancel`))
+})
+
+// Nils's vote closed 2026-12-17 and stood uncounted for ten days, since only a page view counted it.
+test('the daily job counts a vote past its window; a running one is left alone', async () => {
+  const start = async (label: string) => {
+    const a = await applicant(label)
+    const v = await json(
+      await api.sweden!.post('/api/member/sweden/admission/votes', { data: { joinRequestId: a.joinRequestId } }),
+    )
+    await json(await api.member!.post(`/api/member/sweden/admission/votes/${v.id}/ballot`, { data: { choice: 'yes' } }))
+    return { ...a, voteId: v.id as string }
+  }
+  const due = await start('Due')
+  const running = await start('Running')
+  await db()`
+    UPDATE admission_votes SET opened_at = NOW() - interval '7 days', closes_at = NOW() - interval '1 minute'
+    WHERE id = ${due.voteId}
+  `
+  const { baseUrl } = e2eEnv()
+  const as = async (key: string) =>
+    request.newContext({
+      baseURL: baseUrl,
+      extraHTTPHeaders: { authorization: `Bearer ${await branchApiToken(key, ['events:read'])}` },
+    })
+  const board = await as('board')
+  const url = '/api/admin/admissions/count-due'
+  const state = async (id: string) =>
+    (await db()`SELECT closed_at, closed_by, yes, no, blank, result FROM admission_votes WHERE id = ${id}`)[0]!
+
+  // No token, or an owner off the board: nothing happens.
+  expect((await anon.post(url, { failOnStatusCode: false })).status()).toBe(401)
+  expect((await (await as('member')).post(url, { failOnStatusCode: false })).status()).toBe(401)
+  const dry = await json(await board.post(`${url}?dryRun=1`))
+  expect(dry.sweden).toContain(due.voteId)
+  expect(dry.sweden).not.toContain(running.voteId)
+  expect((await state(due.voteId)).closed_at).toBeNull()
+
+  const out = await json(await board.post(url))
+  expect(Object.keys(out).sort()).toEqual(['dryRun', 'norway', 'sweden'])
+  expect(out.sweden).toContain(due.voteId)
+  expect(await state(due.voteId)).toMatchObject({ closed_by: null, yes: 1, no: 0, blank: 0, result: 'passed' })
+  const [jr] = await db()`SELECT status FROM join_requests WHERE id = ${due.joinRequestId}`
+  expect(jr!.status).toBe('accepted')
+  const [p] = await db()`SELECT status FROM persons WHERE id = ${due.personId}`
+  expect(p!.status).toBe('prospect')
+  expect((await state(running.voteId)).closed_at).toBeNull()
+  // A second run finds nothing left.
+  expect(await json(await board.post(url))).toEqual({ dryRun: false, sweden: [], norway: [] })
+  await json(await api.sweden!.post(`/api/member/sweden/admission/votes/${running.voteId}/cancel`))
 })
 
 // Snorre 2026-12-15: Niklas, a Stockholm member who was not at the first evening, opened a

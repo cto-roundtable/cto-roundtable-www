@@ -465,3 +465,27 @@ describe('the running count, for the managers (Snorre 2026-12-16: "i want to see
     assert.doesNotMatch(src.slice(0, src.indexOf('export async function getSwedenVote')), /runningCountOf\(vote\)/)
   })
 })
+
+describe('votes past their window count without a page view (Nils, closed 2026-12-17, uncounted for 10 days)', () => {
+  const route = readFileSync('server/api/admin/admissions/count-due.ts', 'utf8')
+  test('the route counts both sides through their own finalize, and can do nothing else to a vote', () => {
+    assert.match(route, /await finalizeDueSweden\(\{ dryRun \}\)/)
+    assert.match(route, /await finalizeDue\(\{ dryRun \}\)/)
+    assert.doesNotMatch(route, /sql`|closeSwedenVoteNow|closeVoteNow|useDatabase/)
+  })
+  test('each finalize takes only votes whose window has passed, and a dry run counts nothing', () => {
+    for (const [file, fn, close] of [
+      ['server/utils/admission.ts', 'finalizeDue', 'closeVote('],
+      ['server/utils/swedenAdmission.ts', 'finalizeDueSweden', 'closeSwedenVote('],
+    ] as const) {
+      const src = readFileSync(file, 'utf8')
+      const from = src.indexOf(`export async function ${fn}(`)
+      const body = src.slice(from, src.indexOf('\n}\n', from))
+      assert.match(body, /closed_at IS NULL AND cancelled_at IS NULL AND closes_at <= NOW\(\)/, file)
+      assert.ok(
+        body.indexOf('if (dryRun) return') > 0 && body.indexOf('if (dryRun) return') < body.indexOf(close),
+        file,
+      )
+    }
+  })
+})

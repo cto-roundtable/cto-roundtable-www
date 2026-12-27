@@ -234,7 +234,7 @@ unused, and no login can ask for them.
   close/reopen only), `surveys/:id/results` (names and free text only with
   `?texts=1`), `surveys/sweep` (`sweepPastEventSurveys`, `?dryRun=1`). The survey
   routes call the helpers in `server/utils/surveys.ts` and have no SQL of their own;
-  the `meetings/**` routes likewise call `server/utils/generalMeetings.ts` (see Årsmøte below).
+  `admissions/count-due` (see Opptak Sverige); the `meetings/**` routes likewise call `server/utils/generalMeetings.ts` (see Årsmøte below).
 - **CLI**: `ctr`, in Rust, in its own repo (cto-roundtable/ctr-cli), `--json` everywhere.
   `ctr login` (device flow below) or env `CTR_API_TOKEN`; `CTR_API_URL`. The daily job
   on the cto-roundtable box (`members-portal-daily`, 06:00) is
@@ -666,6 +666,11 @@ reads the other. hq migration 051, on top of 050's tables.
   outsiders see no numbers until it is closed. The cost (put to Snorre in the PR, 2026-12-16): with a handful of voters, the
   count beside the who-voted list lets a manager who looks between two ballots tell how the
   second voted. Notes stay closed-only. Norway's admission vote and the deal votes are unchanged.
+- **Counting without a page view** (2026-12-27; Nils's vote closed 12-17 and stood uncounted for ten
+  days): `POST /api/admin/admissions/count-due[?dryRun=1]` counts every vote, Norway's and Sweden's,
+  whose window has passed (`finalizeDue`, `finalizeDueSweden`, the same count a page view triggers).
+  No scope, like the meetings; it answers with vote ids only. The daily box job
+  (`members-portal-daily`) calls it. A page view still counts at once.
 - **The wall**: all Sweden SQL is in `server/utils/swedenAdmission.ts`, every query scoped to
   `roster_group = 'roundtable-sweden'`; every query in `admission.ts` is scoped to
   `'cto-roundtable'`, so Norway's list, finalize, close, cancel and lot never see a Sweden vote.

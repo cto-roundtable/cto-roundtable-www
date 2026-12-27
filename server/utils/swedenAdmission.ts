@@ -251,13 +251,16 @@ async function closeSwedenVote(id: string, by: string | null) {
 }
 
 /** Count every Sweden vote whose window has passed. Cheap when there is none. */
-export async function finalizeDueSweden() {
+export async function finalizeDueSweden({ dryRun = false } = {}): Promise<string[]> {
   const sql = useDatabase()
   const due = (await sql`
     SELECT id FROM admission_votes
     WHERE roster_group = ${GROUP} AND closed_at IS NULL AND cancelled_at IS NULL AND closes_at <= NOW()
   `) as any[]
-  for (const d of due) await closeSwedenVote(d.id, null)
+  if (dryRun) return due.map((d) => d.id as string)
+  const counted: string[] = []
+  for (const d of due) if (await closeSwedenVote(d.id, null)) counted.push(d.id)
+  return counted
 }
 
 export async function closeSwedenVoteNow(v: SwedenAdmissionViewer, id: string | undefined) {
