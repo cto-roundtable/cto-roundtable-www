@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { describe, test } from 'node:test'
 import {
+  answerOpen,
   canConfirm,
   confirmationOpen,
   confirmationVisible,
@@ -225,6 +226,14 @@ describe('who may confirm, and when', () => {
     assert.equal(confirmationVisible('interest', false), false)
     assert.equal(confirmationVisible('closed', true), false)
     assert.equal(confirmationVisible('committing', false), true)
+  })
+})
+
+describe('who may still answer', () => {
+  test('the answer stays open while committing, so a latecomer can join; not after', () => {
+    assert.equal(answerOpen('interest'), true)
+    assert.equal(answerOpen('committing'), true)
+    for (const s of ['draft', 'closed', 'formed']) assert.equal(answerOpen(s), false)
   })
 })
 

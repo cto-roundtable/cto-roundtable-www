@@ -1006,6 +1006,10 @@
       "title": "{name}: are you in?",
       "titleOpen": "{name} is open for interest now",
       "titlePreview": "{name} (committee preview)",
+      "titleConfirm": "{name}: confirm that you are in",
+      "bodyConfirm": "The last step before we form the company. Confirm, or tell us you are stepping out.",
+      "ctaConfirm": "Confirm",
+      "bodyLastCall": "Last chance to join before we close the round.",
       "body": "See the presentation and tell us whether you are in, or sign up for an online meeting first. Not binding.",
       "cta": "Answer"
     },

@@ -1006,6 +1006,10 @@
       "title": "{name}: är du med?",
       "titleOpen": "{name} är öppen för intresse nu",
       "titlePreview": "{name} (förhandsvisning för kommittén)",
+      "titleConfirm": "{name}: bekräfta att du är med",
+      "bodyConfirm": "Sista steget innan vi bildar bolaget. Bekräfta, eller säg till att du inte är med ändå.",
+      "ctaConfirm": "Bekräfta",
+      "bodyLastCall": "Sista chansen att vara med innan vi stänger rundan.",
       "body": "Se presentationen och säg om du är med, eller anmäl dig till ett onlinemöte först. Inte bindande.",
       "cta": "Svara"
     },

@@ -13,6 +13,7 @@
       <!-- The binding confirmation (ctori-4 formation, 2026-12-21): first on the page while it is
            open, for a yes or maybe (and the committee's preview). It hides the interest form. -->
       <InvestConfirmation
+        :key="confirmationKey"
         :slug="data.offering.slug"
         :name="data.offering.name"
         :amount-options="data.offering.amountOptions"
@@ -309,7 +310,12 @@ const answers = computed(() => [
 
 // A row that has moved past interest (committed, signed, paid) is not edited here.
 const locked = computed(() => Boolean(data.value?.mine && !['interest', 'declined'].includes(data.value.mine.phase)))
-const canAnswer = computed(() => data.value?.offering.status === 'interest' || Boolean(data.value?.preview))
+// Open while committing too: whoever has not answered can still join until the round closes.
+const canAnswer = computed(
+  () => ['interest', 'committing'].includes(data.value?.offering.status ?? '') || Boolean(data.value?.preview),
+)
+// Bumped when a yes or maybe is saved while committing: the confirmation reloads and takes over.
+const confirmationKey = ref(0)
 
 const holdingLabel = computed(() => {
   const holdings = data.value?.holdings ?? []
@@ -413,6 +419,11 @@ async function save() {
       },
     )
     data.value.mine = result.mine
+    if (data.value.offering.status === 'committing' && form.value.answer !== 'no') {
+      confirmationKey.value++
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
     // The button is at the bottom of a long form, the cheer at the top: bring it into view.
     if (cheer.value) {
       await nextTick()

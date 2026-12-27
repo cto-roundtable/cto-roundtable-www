@@ -1006,6 +1006,10 @@
       "title": "{name}: er du med?",
       "titleOpen": "{name} er åpen for interesse nå",
       "titlePreview": "{name} (forhåndsvisning for komiteen)",
+      "titleConfirm": "{name}: bekreft at du er med",
+      "bodyConfirm": "Siste steg før vi stifter selskapet. Bekreft, eller si fra at du ikke blir med likevel.",
+      "ctaConfirm": "Bekreft",
+      "bodyLastCall": "Siste sjanse til å bli med før vi lukker runden.",
       "body": "Se presentasjonen og si om du er med, eller meld deg på et nettmøte først. Ikke bindende.",
       "cta": "Svar"
     },

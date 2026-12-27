@@ -85,20 +85,24 @@ export async function requireVisibleOffering(
  */
 export async function currentOfferingFor(
   personId: string,
-): Promise<{ slug: string; name: string; status: OfferingStatus; answered: boolean } | null> {
+): Promise<{ slug: string; name: string; status: OfferingStatus; answered: boolean; toConfirm: boolean } | null> {
   const sql = useDatabase()
   const statuses = (await isCommitteeMember(personId)) ? [...VISIBLE_TO_MEMBERS, 'draft'] : VISIBLE_TO_MEMBERS
   const rows = await sql`
     SELECT o.slug, o.name, o.status,
            EXISTS (SELECT 1 FROM invest_subscriptions s
-                    WHERE s.offering_id = o.id AND s.person_id = ${personId}) AS answered
+                    WHERE s.offering_id = o.id AND s.person_id = ${personId}) AS answered,
+           (o.status = 'committing' AND EXISTS (
+             SELECT 1 FROM invest_subscriptions s
+              WHERE s.offering_id = o.id AND s.person_id = ${personId}
+                AND s.phase = 'interest' AND s.interest_level IN ('yes', 'maybe'))) AS to_confirm
     FROM invest_offerings o
     WHERE o.status = ANY(${statuses})
     ORDER BY (o.status = 'draft'), o.slug DESC
     LIMIT 1
   `
   const r = rows[0]
-  return r ? { slug: r.slug, name: r.name, status: r.status, answered: r.answered } : null
+  return r ? { slug: r.slug, name: r.name, status: r.status, answered: r.answered, toConfirm: r.to_confirm } : null
 }
 
 export interface MyInterest {
@@ -257,12 +261,14 @@ export function parseInterestInput(offering: Offering, body: any): InterestInput
 /**
  * Save the member's interest. Upserts the one row per (offering, person), but only
  * while it is still interest or declined; a row that has moved on is a 409.
+ * Open while `committing` too: a member who has not answered can still join (or say no)
+ * until the round closes, and a yes goes straight on to the binding confirmation.
  * wants_info is written only when the input carries a boolean: a null keeps what is there.
  * The holding is linked only when the member owns exactly one and says holding;
  * with none or several, it is asked at tegning.
  */
 export async function saveInterest(offering: Offering, personId: string, input: InterestInput, preview: boolean) {
-  if (offering.status !== 'interest' && !(preview && offering.status === 'draft')) {
+  if (!answerOpen(offering.status) && !(preview && offering.status === 'draft')) {
     throw createError({ statusCode: 409, message: 'invest.errors.closed' })
   }
   const sql = useDatabase()
