@@ -7,7 +7,7 @@
     <template v-else-if="data">
       <header class="mb-6">
         <h1 class="font-weight-bold mb-2" style="font-size: 1.6rem;">{{ data.offering.name }}</h1>
-        <p class="intro">{{ t('invest.intro') }}</p>
+        <p class="intro">{{ t(data.offering.status === 'committing' ? 'invest.introConfirm' : 'invest.intro') }}</p>
       </header>
 
       <!-- The binding confirmation (ctori-4 formation, 2026-12-21): first on the page while it is
@@ -69,8 +69,10 @@
       </section>
 
       <!-- Ask for an online session, apart from the answer below
-           (2026-11-11), and tick the committee's candidate times (2026-11-25). #nettmote. -->
+           (2026-11-11), and tick the committee's candidate times (2026-11-25). #nettmote. Not during
+           the last call: the meetings are over (2026-12-27). -->
       <InvestSessionSignup
+        v-if="data.offering.status !== 'committing'"
         :slug="data.offering.slug"
         :open="data.sessionOpen"
         :initial="data.session"
@@ -138,7 +140,7 @@
               </v-btn>
             </div>
             <!-- Unsure: the online session is the way to learn more (Snorre 2026-11-12) -->
-            <p v-if="form.answer === 'maybe' && (data.sessionOpen || data.session)" class="maybe-hint mt-n3 mb-5">
+            <p v-if="form.answer === 'maybe' && data.offering.status !== 'committing' && (data.sessionOpen || data.session)" class="maybe-hint mt-n3 mb-5">
               <a href="#nettmote" @click.prevent="toSession">{{ t('invest.form.maybeHint') }}</a>
             </p>
 

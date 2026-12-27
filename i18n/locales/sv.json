@@ -950,6 +950,7 @@
   },
   "invest": {
     "intro": "Inte bindande. Säg om du är med och ungefär hur mycket. Den bindande teckningen kommer senare, här i portalen, med det vi redan vet om dig ifyllt.",
+    "introConfirm": "Nu bildar vi bolaget. Har du sagt ja eller kanske bekräftar du här, och då är det bindande. Har du inte svarat än är det här sista chansen att vara med.",
     "preview": "Förhandsvisning: bara kommittén ser den här sidan tills den öppnas för medlemmarna.",
     "notFound": "Sidan hittades inte. Den är kanske inte öppnad än.",
     "facts": {
