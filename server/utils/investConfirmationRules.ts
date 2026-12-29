@@ -259,3 +259,11 @@ export function confirmationOpen(status: string): boolean {
 export function confirmationVisible(status: string, isCommittee: boolean): boolean {
   return status === 'committing' || (isCommittee && (status === 'interest' || status === 'draft'))
 }
+
+/**
+ * Whether a member may still give or change the yes/maybe/no answer. Also while `committing`:
+ * the last call lets people join as well as step out (Snorre 2026-12-27).
+ */
+export function answerOpen(status: string): boolean {
+  return status === 'interest' || status === 'committing'
+}

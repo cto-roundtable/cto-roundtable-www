@@ -950,6 +950,7 @@
   },
   "invest": {
     "intro": "Ikke bindende. Si om du er med og omtrent hvor mye. Den bindende tegningen kommer senere, her i portalen, med det vi allerede vet om deg fylt inn.",
+    "introConfirm": "Nå setter vi opp selskapet. Har du sagt ja eller kanskje, bekrefter du her, og da er det bindende. Har du ikke svart ennå, er dette siste sjanse til å bli med.",
     "preview": "Forhåndsvisning: bare komiteen ser denne siden til den åpnes for medlemmene.",
     "notFound": "Fant ikke denne siden. Den er kanskje ikke åpnet ennå.",
     "facts": {
@@ -1006,6 +1007,10 @@
       "title": "{name}: er du med?",
       "titleOpen": "{name} er åpen for interesse nå",
       "titlePreview": "{name} (forhåndsvisning for komiteen)",
+      "titleConfirm": "{name}: bekreft at du er med",
+      "bodyConfirm": "Siste steg før vi stifter selskapet. Bekreft, eller si fra at du ikke blir med likevel.",
+      "ctaConfirm": "Bekreft",
+      "bodyLastCall": "Siste sjanse til å bli med før vi lukker runden.",
       "body": "Se presentasjonen og si om du er med, eller meld deg på et nettmøte først. Ikke bindende.",
       "cta": "Svar"
     },

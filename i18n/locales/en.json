@@ -950,6 +950,7 @@
   },
   "invest": {
     "intro": "Not binding. Tell us whether you are in and roughly how much. The binding subscription comes later, here in the portal, with what we already know about you filled in.",
+    "introConfirm": "We are setting up the company now. If you said yes or maybe, you confirm here, and then it is binding. If you have not answered yet, this is the last chance to join.",
     "preview": "Preview: only the committee sees this page until it opens to members.",
     "notFound": "This page was not found. It may not be open yet.",
     "facts": {
@@ -1006,6 +1007,10 @@
       "title": "{name}: are you in?",
       "titleOpen": "{name} is open for interest now",
       "titlePreview": "{name} (committee preview)",
+      "titleConfirm": "{name}: confirm that you are in",
+      "bodyConfirm": "The last step before we form the company. Confirm, or tell us you are stepping out.",
+      "ctaConfirm": "Confirm",
+      "bodyLastCall": "Last chance to join before we close the round.",
       "body": "See the presentation and tell us whether you are in, or sign up for an online meeting first. Not binding.",
       "cta": "Answer"
     },

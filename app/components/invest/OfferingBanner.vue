@@ -1,13 +1,13 @@
 <template>
-  <NuxtLink v-if="offering && !offering.answered" :to="`/member/invest/${offering.slug}`" class="invest-banner mb-6">
+  <NuxtLink v-if="offering && (!offering.answered || offering.toConfirm)" :to="`/member/invest/${offering.slug}`" class="invest-banner mb-6">
     <v-icon color="white" size="22">mdi-hand-coin-outline</v-icon>
     <div class="flex-grow-1">
       <p class="font-weight-bold mb-0" style="color: #fff;">
         {{ t(titleKey, { name: offering.name }) }}
       </p>
-      <p class="mb-0" style="color: #ccc; font-size: 14px;">{{ t('invest.banner.body') }}</p>
+      <p class="mb-0" style="color: #ccc; font-size: 14px;">{{ t(bodyKey) }}</p>
     </div>
-    <span class="invest-banner-cta">{{ t('invest.banner.cta') }}</span>
+    <span class="invest-banner-cta">{{ t(offering.toConfirm ? 'invest.banner.ctaConfirm' : 'invest.banner.cta') }}</span>
   </NuxtLink>
 </template>
 
@@ -20,17 +20,23 @@ interface CurrentOffering {
   name: string
   status: string
   answered: boolean
+  toConfirm: boolean
 }
 
 const { t } = useI18n()
 const offering = ref<CurrentOffering | null>(null)
-// The title per status: a draft is the committee's preview, interest the announcement;
-// committing keeps the question until tegning has its own wording.
+// The title per status: a draft is the committee's preview, interest the announcement,
+// committing asks a yes or maybe to confirm and everyone else whether they are in.
 const titleKey = computed(() => {
   const status = offering.value?.status
+  if (offering.value?.toConfirm) return 'invest.banner.titleConfirm'
   if (status === 'draft') return 'invest.banner.titlePreview'
   if (status === 'interest') return 'invest.banner.titleOpen'
   return 'invest.banner.title'
+})
+const bodyKey = computed(() => {
+  if (offering.value?.toConfirm) return 'invest.banner.bodyConfirm'
+  return offering.value?.status === 'committing' ? 'invest.banner.bodyLastCall' : 'invest.banner.body'
 })
 
 onMounted(async () => {

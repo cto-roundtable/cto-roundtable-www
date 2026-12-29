@@ -861,7 +861,9 @@ binds nobody, and steps 5 + 6, the **binding confirmation** with encrypted ID nu
   057; SQL in `server/utils/investConfirmation.ts`, pure rules in
   `server/utils/investConfirmationRules.ts`, pinned by `tests/unit/invest-confirmation.test.ts`).
   Opens when the offering goes `committing` (`invest-offering.mjs status ctori-4 committing`);
-  the committee sees a read-only preview before that. A yes or maybe gets `InvestConfirmation`
+  the committee sees a read-only preview before that. While `committing` the interest answer
+  stays open (`answerOpen`): whoever has not answered can still join, and a yes goes straight
+  to the confirmation; the banner on `/member` asks a yes or maybe to confirm. A yes or maybe gets `InvestConfirmation`
   at the top of `/member/invest/:slug#bekreft` instead of the interest form: prefilled (legal
   name, amount, vehicle, the holding they own with Brreg's address), and asking ONLY what the
   stiftelse still needs (`missingFields`: vehicle, holding by org nr, the holding's address,

@@ -7,12 +7,13 @@
     <template v-else-if="data">
       <header class="mb-6">
         <h1 class="font-weight-bold mb-2" style="font-size: 1.6rem;">{{ data.offering.name }}</h1>
-        <p class="intro">{{ t('invest.intro') }}</p>
+        <p class="intro">{{ t(data.offering.status === 'committing' ? 'invest.introConfirm' : 'invest.intro') }}</p>
       </header>
 
       <!-- The binding confirmation (ctori-4 formation, 2026-12-21): first on the page while it is
            open, for a yes or maybe (and the committee's preview). It hides the interest form. -->
       <InvestConfirmation
+        :key="confirmationKey"
         :slug="data.offering.slug"
         :name="data.offering.name"
         :amount-options="data.offering.amountOptions"
@@ -68,8 +69,10 @@
       </section>
 
       <!-- Ask for an online session, apart from the answer below
-           (2026-11-11), and tick the committee's candidate times (2026-11-25). #nettmote. -->
+           (2026-11-11), and tick the committee's candidate times (2026-11-25). #nettmote. Not during
+           the last call: the meetings are over (2026-12-27). -->
       <InvestSessionSignup
+        v-if="data.offering.status !== 'committing'"
         :slug="data.offering.slug"
         :open="data.sessionOpen"
         :initial="data.session"
@@ -137,7 +140,7 @@
               </v-btn>
             </div>
             <!-- Unsure: the online session is the way to learn more (Snorre 2026-11-12) -->
-            <p v-if="form.answer === 'maybe' && (data.sessionOpen || data.session)" class="maybe-hint mt-n3 mb-5">
+            <p v-if="form.answer === 'maybe' && data.offering.status !== 'committing' && (data.sessionOpen || data.session)" class="maybe-hint mt-n3 mb-5">
               <a href="#nettmote" @click.prevent="toSession">{{ t('invest.form.maybeHint') }}</a>
             </p>
 
@@ -309,7 +312,12 @@ const answers = computed(() => [
 
 // A row that has moved past interest (committed, signed, paid) is not edited here.
 const locked = computed(() => Boolean(data.value?.mine && !['interest', 'declined'].includes(data.value.mine.phase)))
-const canAnswer = computed(() => data.value?.offering.status === 'interest' || Boolean(data.value?.preview))
+// Open while committing too: whoever has not answered can still join until the round closes.
+const canAnswer = computed(
+  () => ['interest', 'committing'].includes(data.value?.offering.status ?? '') || Boolean(data.value?.preview),
+)
+// Bumped when a yes or maybe is saved while committing: the confirmation reloads and takes over.
+const confirmationKey = ref(0)
 
 const holdingLabel = computed(() => {
   const holdings = data.value?.holdings ?? []
@@ -413,6 +421,11 @@ async function save() {
       },
     )
     data.value.mine = result.mine
+    if (data.value.offering.status === 'committing' && form.value.answer !== 'no') {
+      confirmationKey.value++
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
     // The button is at the bottom of a long form, the cheer at the top: bring it into view.
     if (cheer.value) {
       await nextTick()

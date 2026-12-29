@@ -107,6 +107,9 @@ test.beforeAll(async () => {
     vehicle: 'unsure',
   })
   // D: a holding subscriber with no holding on file
+  // E: a member who never answered
+  await person('nils', 'E2E Nils Nykommer', 'cto-roundtable', { level: 'yes', amount: 50000, vehicle: 'personal' })
+  await sql`DELETE FROM invest_subscriptions WHERE person_id = ${people.nils!.id}`
   await person('per', 'E2E Per Nyholding', 'cto-roundtable', { level: 'yes', amount: 200000, vehicle: 'holding' })
 })
 
@@ -216,6 +219,33 @@ test('a new holding is looked up in Brreg by org nr', async ({ browser }) => {
     LEFT JOIN postal_addresses a ON a.organization_id = o.id
     WHERE s.person_id = ${people.per!.id}`) as any[]
   expect(row).toMatchObject({ phase: 'committed', org_number: '974760673', name: 'REGISTERENHETEN I BRØNNØYSUND' })
+  expect(errors).toEqual([])
+  await close()
+})
+
+test('someone who never answered can still join while committing, and is asked to confirm at once', async ({
+  browser,
+}) => {
+  const sql = db()
+  const { page, errors, close } = await pageAs(browser, people.nils!.id, people.nils!.name)
+  await page.goto('/member')
+  await expect(page.locator('.invest-banner')).toContainText('er du med?')
+  await page.goto(`/member/invest/${SLUG}`)
+  await page.getByRole('button', { name: 'Ja, jeg er med' }).click()
+  await page
+    .getByRole('button', { name: /50.000/ })
+    .first()
+    .click()
+  await page.getByText('Personlig', { exact: true }).click()
+  await page.getByRole('button', { name: 'Send svar' }).click()
+  await expect(page.locator('#bekreft')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'Send svar' })).toHaveCount(0)
+  const [row] =
+    (await sql`SELECT phase, interest_level FROM invest_subscriptions WHERE person_id = ${people.nils!.id}`) as any[]
+  expect(row).toMatchObject({ phase: 'interest', interest_level: 'yes' })
+  await page.goto('/member')
+  await expect(page.locator('.invest-banner')).toContainText('bekreft at du er med')
+  await page.locator('.invest-banner').screenshot({ path: `${DIR}/e-banner-confirm.png` })
   expect(errors).toEqual([])
   await close()
 })
