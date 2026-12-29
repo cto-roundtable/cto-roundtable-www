@@ -11,14 +11,16 @@
  */
 import { createHash, randomUUID } from 'node:crypto'
 import { renderProtocolPdf } from './protocolPdf.ts'
+import type { SigningMethod } from './signedUpload.ts'
 
 export interface ProtocolRow {
   id: string
   meetingSlug: string
   version: number
   contentSha256: string
-  pdfSha256: string
-  pdfBytes: number
+  /** Null when the document was made outside the portal (an årsmøte, hq migration 059). */
+  pdfSha256: string | null
+  pdfBytes: number | null
   chairPersonId: string
   chairName: string | null
   secondSignerId: string | null
@@ -40,7 +42,7 @@ export interface ProtocolRow {
 export interface SignatureRow {
   personId: string
   role: 'chair' | 'member'
-  method: 'bankid' | 'portal' | 'manual'
+  method: SigningMethod
   signedAt: string
   signerName: string
   signerEmail: string | null
@@ -95,8 +97,8 @@ function mapProtocol(row: any, signatures: any[], currentMinutesMd: string | nul
     meetingSlug: row.meeting_slug,
     version: Number(row.version),
     contentSha256: row.content_sha256,
-    pdfSha256: row.pdf_sha256,
-    pdfBytes: Number(row.pdf_bytes),
+    pdfSha256: row.pdf_sha256 ?? null,
+    pdfBytes: row.pdf_bytes === null ? null : Number(row.pdf_bytes),
     chairPersonId: row.chair_person_id,
     chairName: row.chair_name ?? null,
     secondSignerId: row.second_signer_id ?? null,
@@ -174,14 +176,14 @@ export async function getProtocol(id: string): Promise<ProtocolRow | null> {
 /** The stored object key, kept out of ProtocolRow so it never reaches a client. */
 export async function protocolObjectKeys(
   id: string,
-): Promise<{ pdfObjectKey: string; signedObjectKey: string | null } | null> {
+): Promise<{ pdfObjectKey: string | null; signedObjectKey: string | null } | null> {
   const sql = useDatabase()
   const rows = await sql`
     SELECT pdf_object_key, signed_object_key FROM board_protocols WHERE id = ${id} LIMIT 1
   `
   const row = rows[0]
   if (!row) return null
-  return { pdfObjectKey: row.pdf_object_key, signedObjectKey: row.signed_object_key ?? null }
+  return { pdfObjectKey: row.pdf_object_key ?? null, signedObjectKey: row.signed_object_key ?? null }
 }
 
 export interface IssueOptions {
@@ -356,12 +358,80 @@ export interface AttachSignedInput {
   protocolId: string
   pdf: Buffer
   filename: string
-  method: 'bankid' | 'portal' | 'manual'
+  method: SigningMethod
   signatures: SignatureInput[]
   registeredBy: string
   ip: string | null
   userAgent: string | null
   note: string | null
+}
+
+type SignedFile = Omit<AttachSignedInput, 'protocolId'>
+
+/** What every signed file must pass, whichever route it came in by. */
+async function checkSignedFile(input: SignedFile): Promise<void> {
+  // A PDF, not something that merely ends in .pdf. The signed document is the
+  // artifact the board will point at years from now.
+  if (input.pdf.subarray(0, 5).toString('latin1') !== '%PDF-') {
+    throw createError({ statusCode: 422, message: 'Filen er ikke en PDF' })
+  }
+
+  if (input.signatures.length === 0) {
+    throw createError({ statusCode: 422, message: 'Registrer hvem som signerte' })
+  }
+  const people = new Set(input.signatures.map((s) => s.personId))
+  if (people.size !== input.signatures.length) {
+    throw createError({ statusCode: 422, message: 'Samme person er ført opp to ganger' })
+  }
+  for (const signature of input.signatures) {
+    if (!(await isBoardMember(signature.personId))) {
+      throw createError({ statusCode: 422, message: 'Bare styremedlemmer kan signere protokollen' })
+    }
+  }
+}
+
+async function signerDetails(
+  signatures: SignatureInput[],
+): Promise<Map<string, { name: string; email: string | null }>> {
+  const sql = useDatabase()
+  // Looked up one at a time rather than with `= ANY($1)`: the Neon HTTP driver
+  // is awkward about array parameters, and a protocol has two signers, not two
+  // thousand.
+  const byId = new Map<string, { name: string; email: string | null }>()
+  for (const { personId } of signatures) {
+    const found = await sql`
+      SELECT p.name,
+             (SELECT ci.value FROM contact_infos ci
+               WHERE ci.person_id = p.id AND ci.type = 'email'
+               ORDER BY ci.is_primary DESC LIMIT 1) AS email
+      FROM persons p WHERE p.id = ${personId} LIMIT 1
+    `
+    if (found[0]) byId.set(personId, { name: found[0].name, email: found[0].email ?? null })
+  }
+  return byId
+}
+
+function signatureInserts(
+  sql: ReturnType<typeof useDatabase>,
+  input: SignedFile,
+  byId: Map<string, { name: string; email: string | null }>,
+  protocolId: string,
+  contentSha256: string,
+) {
+  return input.signatures.map((signature) => {
+    const person = byId.get(signature.personId)
+    return sql`
+      INSERT INTO board_protocol_signatures
+        (protocol_id, person_id, role, method, signed_at, attested_sha256,
+         signer_name, signer_email, registered_by, registered_ip, user_agent, note)
+      VALUES
+        (${protocolId}, ${signature.personId}, ${signature.role}, ${input.method},
+         ${signature.signedAt}, ${contentSha256},
+         ${person?.name ?? 'ukjent'}, ${person?.email ?? null}, ${input.registeredBy},
+         ${input.ip}, ${input.userAgent}, ${input.note})
+      ON CONFLICT (protocol_id, person_id) DO NOTHING
+    `
+  })
 }
 
 /**
@@ -384,7 +454,7 @@ export async function attachSignedProtocol(input: AttachSignedInput): Promise<Pr
   const sql = useDatabase()
 
   const rows = await sql`
-    SELECT id, meeting_slug, version, content_sha256, chair_person_id, superseded_at
+    SELECT id, meeting_slug, version, content_sha256, chair_person_id, superseded_at, pdf_object_key
     FROM board_protocols WHERE id = ${input.protocolId} LIMIT 1
   `
   const protocol = rows[0]
@@ -396,48 +466,24 @@ export async function attachSignedProtocol(input: AttachSignedInput): Promise<Pr
     })
   }
 
-  // A PDF, not something that merely ends in .pdf. The signed document is the
-  // artifact the board will point at years from now.
-  if (input.pdf.subarray(0, 5).toString('latin1') !== '%PDF-') {
-    throw createError({ statusCode: 422, message: 'Filen er ikke en PDF' })
+  // The signed minutes of an årsmøte are filed whole (fileSignedMinutes). Attaching
+  // here would swap the file under signatures that were given for another one.
+  if (!protocol.pdf_object_key) {
+    throw createError({ statusCode: 409, message: 'Denne protokollen er lagt inn ferdig signert' })
   }
 
-  if (input.signatures.length === 0) {
-    throw createError({ statusCode: 422, message: 'Registrer hvem som signerte' })
-  }
-  const people = new Set(input.signatures.map((s) => s.personId))
-  if (people.size !== input.signatures.length) {
-    throw createError({ statusCode: 422, message: 'Samme person er ført opp to ganger' })
-  }
-  for (const signature of input.signatures) {
-    if (!(await isBoardMember(signature.personId))) {
-      throw createError({ statusCode: 422, message: 'Bare styremedlemmer kan signere protokollen' })
-    }
-  }
+  await checkSignedFile(input)
   // Vedtak 4: møteleder pluss én. The chair's signature is what makes the other
   // one count, so a set of signatures without them is refused rather than stored
   // and quietly treated as complete.
-  if (input.signatures.length >= 2 && !people.has(protocol.chair_person_id)) {
+  if (input.signatures.length >= 2 && !input.signatures.some((s) => s.personId === protocol.chair_person_id)) {
     throw createError({
       statusCode: 422,
       message: 'Én av signaturene må være møteleders, jf. vedtak 4',
     })
   }
 
-  // Looked up one at a time rather than with `= ANY($1)`: the Neon HTTP driver
-  // is awkward about array parameters, and a protocol has two signers, not two
-  // thousand.
-  const byId = new Map<string, { name: string; email: string | null }>()
-  for (const personId of people) {
-    const found = await sql`
-      SELECT p.name,
-             (SELECT ci.value FROM contact_infos ci
-               WHERE ci.person_id = p.id AND ci.type = 'email'
-               ORDER BY ci.is_primary DESC LIMIT 1) AS email
-      FROM persons p WHERE p.id = ${personId} LIMIT 1
-    `
-    if (found[0]) byId.set(personId, { name: found[0].name, email: found[0].email ?? null })
-  }
+  const byId = await signerDetails(input.signatures)
 
   const objectKey = protocolObjectKey(protocol.meeting_slug, Number(protocol.version), true)
   await writeBoardProtocolObject(objectKey, input.pdf, { allowOverwrite: true })
@@ -455,20 +501,7 @@ export async function attachSignedProtocol(input: AttachSignedInput): Promise<Pr
     `,
   ]
 
-  for (const signature of input.signatures) {
-    const person = byId.get(signature.personId)
-    statements.push(sql`
-      INSERT INTO board_protocol_signatures
-        (protocol_id, person_id, role, method, signed_at, attested_sha256,
-         signer_name, signer_email, registered_by, registered_ip, user_agent, note)
-      VALUES
-        (${input.protocolId}, ${signature.personId}, ${signature.role}, ${input.method},
-         ${signature.signedAt}, ${protocol.content_sha256},
-         ${person?.name ?? 'ukjent'}, ${person?.email ?? null}, ${input.registeredBy},
-         ${input.ip}, ${input.userAgent}, ${input.note})
-      ON CONFLICT (protocol_id, person_id) DO NOTHING
-    `)
-  }
+  statements.push(...signatureInserts(sql, input, byId, input.protocolId, protocol.content_sha256))
 
   await sql.transaction(statements)
 
@@ -492,6 +525,70 @@ export async function attachSignedProtocol(input: AttachSignedInput): Promise<Pr
 }
 
 /**
+ * File the signed minutes of an årsmøte (hq migration 059).
+ *
+ * There is no rendered PDF to tie the file to, so the register keeps the text
+ * shown on the page when it was filed. That says which text was on the page, not
+ * that the file says the same: nobody but a reader can check that, and
+ * matchesCurrentReferat only tells you if the page has moved since.
+ */
+export async function fileSignedMinutes(input: SignedFile & { meetingSlug: string }): Promise<ProtocolRow> {
+  const sql = useDatabase()
+
+  const meetings = await sql`
+    SELECT kind, minutes_md FROM board_meetings WHERE slug = ${input.meetingSlug} LIMIT 1
+  `
+  const meeting = meetings[0]
+  if (!meeting) throw createError({ statusCode: 404, message: 'Fant ikke møtet' })
+  if (meeting.kind === 'board') {
+    throw createError({ statusCode: 409, message: 'Et styremøte får protokollen utstedt i portalen først' })
+  }
+  if (!meeting.minutes_md) {
+    throw createError({ statusCode: 409, message: 'Protokollen er ikke lagt ut på siden ennå' })
+  }
+
+  await checkSignedFile(input)
+  const chair = input.signatures.filter((s) => s.role === 'chair')
+  if (chair.length !== 1 || input.signatures.length !== 2) {
+    throw createError({ statusCode: 422, message: 'Før opp to som signerte: møteleder og én til' })
+  }
+  const second = input.signatures.find((s) => s.role !== 'chair')!
+  const byId = await signerDetails(input.signatures)
+
+  const versions = await sql`
+    SELECT COALESCE(MAX(version), 0) AS max FROM board_protocols WHERE meeting_slug = ${input.meetingSlug}
+  `
+  const version = Number(versions[0]?.max ?? 0) + 1
+  const id = randomUUID()
+  const contentSha256 = sha256(meeting.minutes_md)
+  // Upload before insert, as in issueProtocol: an object without a row is harmless.
+  // The key is unique per attempt, so an upload whose insert failed can be retried.
+  const objectKey = `protocols/${input.meetingSlug}/v${version}/${id}/protokoll-signert.pdf`
+  await writeBoardProtocolObject(objectKey, input.pdf)
+
+  await sql.transaction([
+    sql`
+      UPDATE board_protocols SET superseded_at = now()
+      WHERE meeting_slug = ${input.meetingSlug} AND superseded_at IS NULL
+    `,
+    sql`
+      INSERT INTO board_protocols
+        (id, meeting_slug, version, protocol_md, content_sha256, chair_person_id, second_signer_id, issued_by,
+         signed_object_key, signed_sha256, signed_filename, signed_uploaded_by, signed_uploaded_at, completed_at)
+      VALUES
+        (${id}, ${input.meetingSlug}, ${version}, ${meeting.minutes_md}, ${contentSha256},
+         ${chair[0]!.personId}, ${second.personId}, ${input.registeredBy},
+         ${objectKey}, ${sha256(input.pdf)}, ${input.filename}, ${input.registeredBy}, now(), now())
+    `,
+    ...signatureInserts(sql, input, byId, id, contentSha256),
+  ])
+
+  const protocol = await getProtocol(id)
+  if (!protocol) throw createError({ statusCode: 500, message: 'Protokollen forsvant under lesing' })
+  return protocol
+}
+
+/**
  * Re-download a stored protocol and check it still hashes to what the register
  * says. This is what makes the archive worth anything in three years: without
  * it, "the PDF is in a bucket" is a claim rather than a fact.
@@ -505,8 +602,10 @@ export async function verifyProtocol(
 
   const checked: { file: string; expected: string; actual: string }[] = []
 
-  const generated = await readBoardProtocolObject(keys.pdfObjectKey)
-  checked.push({ file: 'protokoll.pdf', expected: protocol.pdfSha256, actual: sha256(generated.data) })
+  if (keys.pdfObjectKey && protocol.pdfSha256) {
+    const generated = await readBoardProtocolObject(keys.pdfObjectKey)
+    checked.push({ file: 'protokoll.pdf', expected: protocol.pdfSha256, actual: sha256(generated.data) })
+  }
 
   if (keys.signedObjectKey && protocol.signedSha256) {
     const signed = await readBoardProtocolObject(keys.signedObjectKey)
@@ -517,5 +616,5 @@ export async function verifyProtocol(
     })
   }
 
-  return { ok: checked.every((c) => c.expected === c.actual), checked }
+  return { ok: checked.length > 0 && checked.every((c) => c.expected === c.actual), checked }
 }

@@ -48,7 +48,8 @@
       </p>
 
       <!-- Issuing builds a styreprotokoll. An årsmøte's minutes are their own signed document. -->
-      <BoardProtocolPanel v-if="!isGeneralMeeting(meeting.kind)" :slug="meeting.slug" :has-minutes="!!meeting.minutesMd" />
+      <BoardSignedMinutes v-if="isGeneralMeeting(meeting.kind)" :slug="meeting.slug" :has-minutes="!!meeting.minutesMd" />
+      <BoardProtocolPanel v-else :slug="meeting.slug" :has-minutes="!!meeting.minutesMd" />
     </template>
   </div>
 </template>

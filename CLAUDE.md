@@ -267,7 +267,12 @@ kind (`scripts/board-meeting-files.mjs`, unit-tested); a name that does not say 
   `--only` every referat is rewritten, and one edited after its protocol was signed then
   shows as drifted.
 - An årsmøte has no protocol panel, and issuing one is a 409: the PDF renderer makes a
-  styreprotokoll. Its signed PDF has no home in the portal yet.
+  styreprotokoll. Its minutes are signed outside the portal, and the board files the signed PDF
+  under the text (`BoardSignedMinutes.vue`, `POST .../meetings/:slug/signed-minutes`,
+  `fileSignedMinutes`): same register and bucket, no rendered PDF (hq migration 059), a new upload
+  is a new version. A PDF from Mobai signing carries encrypted face references, so it stays
+  board-only.
+- Locally, `BOARD_PROTOCOLS_DIR` keeps the files in a folder instead of GCS.
 
 ### Styreprotokoll (board minutes as signed PDF)
 

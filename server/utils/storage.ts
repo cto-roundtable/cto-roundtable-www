@@ -31,10 +31,14 @@ export async function readInvestorUpdateObject(
  * as investor updates, but a different bucket: protocols are permanent records
  * of the association, and the investor-updates ingest identity has objectAdmin
  * on its own bucket and has no business anywhere near these.
+ *
+ * Local development without GCS: set BOARD_PROTOCOLS_DIR, as DEAL_DOCUMENTS_DIR below.
  */
 export async function readBoardProtocolObject(
   objectKey: string,
 ): Promise<{ data: Buffer; contentType: string; filename: string }> {
+  const dir = localDir(process.env.BOARD_PROTOCOLS_DIR, useRuntimeConfig().gcsBoardProtocolsBucket)
+  if (dir) return readLocalObject(dir, objectKey)
   return readObject(boardProtocolsBucket(), objectKey, 'Protokoll')
 }
 
@@ -49,6 +53,8 @@ export async function writeBoardProtocolObject(
   data: Buffer,
   options: { contentType?: string; allowOverwrite?: boolean } = {},
 ): Promise<void> {
+  const dir = localDir(process.env.BOARD_PROTOCOLS_DIR, useRuntimeConfig().gcsBoardProtocolsBucket)
+  if (dir) return writeLocalObject(dir, objectKey, data, options.allowOverwrite)
   const file = client().bucket(boardProtocolsBucket()).file(objectKey)
   await file.save(data, {
     contentType: options.contentType ?? 'application/pdf',
@@ -132,10 +138,13 @@ function dealDocumentsBucket(): string {
 }
 
 function localDealDocumentsDir(): string | null {
-  const dir = process.env.DEAL_DOCUMENTS_DIR
+  return localDir(process.env.DEAL_DOCUMENTS_DIR, useRuntimeConfig().gcsDealDocumentsBucket)
+}
+
+function localDir(dir: string | undefined, bucket: string): string | null {
   // K_SERVICE is set by Cloud Run at runtime (NODE_ENV is inlined at build time,
   // so a local production build could not use the folder otherwise).
-  if (!dir || process.env.K_SERVICE || useRuntimeConfig().gcsDealDocumentsBucket) return null
+  if (!dir || process.env.K_SERVICE || bucket) return null
   return dir
 }
 
@@ -162,11 +171,11 @@ async function readLocalObject(dir: string, objectKey: string) {
   }
 }
 
-async function writeLocalObject(dir: string, objectKey: string, data: Buffer) {
+async function writeLocalObject(dir: string, objectKey: string, data: Buffer, allowOverwrite = false) {
   const { mkdir, writeFile } = await import('node:fs/promises')
   const { dirname, join, normalize } = await import('node:path')
   const path = normalize(join(dir, objectKey))
   if (!path.startsWith(normalize(dir))) throw createError({ statusCode: 400, message: 'Bad key' })
   await mkdir(dirname(path), { recursive: true })
-  await writeFile(path, data, { flag: 'wx' })
+  await writeFile(path, data, { flag: allowOverwrite ? 'w' : 'wx' })
 }

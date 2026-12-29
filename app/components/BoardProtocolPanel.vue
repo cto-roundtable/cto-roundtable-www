@@ -79,7 +79,7 @@
               <span v-for="s in p.signatures" :key="s.personId" class="signature">
                 {{ s.signerName }}
                 <span class="muted small">
-                  ({{ s.role === 'chair' ? 'møteleder' : 'styremedlem' }}, {{ methodLabel(s.method) }},
+                  ({{ s.role === 'chair' ? 'møteleder' : 'styremedlem' }}, {{ signingMethodLabel(s.method) }},
                   {{ formatDate(s.signedAt) }})
                 </span>
                 <span v-if="!s.attestsCurrentVersion" class="warning-inline">
@@ -173,7 +173,7 @@
 interface Signature {
   personId: string
   role: 'chair' | 'member'
-  method: 'bankid' | 'portal' | 'manual'
+  method: 'bankid' | 'mobai' | 'portal' | 'manual'
   signedAt: string
   signerName: string
   attestsCurrentVersion: boolean
@@ -248,12 +248,6 @@ function formatDateTime(value: string): string {
     minute: '2-digit',
     timeZone: 'Europe/Oslo',
   })
-}
-
-function methodLabel(method: Signature['method']): string {
-  if (method === 'bankid') return 'BankID'
-  if (method === 'portal') return 'portal'
-  return 'registrert manuelt'
 }
 
 async function load() {
