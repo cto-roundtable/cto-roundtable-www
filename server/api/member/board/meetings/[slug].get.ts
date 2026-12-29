@@ -1,5 +1,5 @@
 // GET /api/member/board/meetings/:slug
-// Board-only (styret) single styremøte with its agenda and referat bodies.
+// Board-only (styret) single styremøte or årsmøte with its agenda and referat bodies.
 export default defineEventHandler(async (event) => {
   await requireBoard(event)
   const sql = useDatabase()
@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const rows = await sql`
-    SELECT slug, number, meeting_date, starts_at, ends_at, title, location, status,
+    SELECT slug, kind, number, meeting_date, starts_at, ends_at, title, location, status,
            agenda_md, minutes_md, source_path, synced_at
     FROM board_meetings
     WHERE slug = ${slug}
@@ -24,7 +24,8 @@ export default defineEventHandler(async (event) => {
   return {
     meeting: {
       slug: r.slug,
-      number: Number(r.number),
+      kind: r.kind,
+      number: r.number === null ? null : Number(r.number),
       meetingDate: r.meeting_date,
       startsAt: r.starts_at,
       endsAt: r.ends_at,

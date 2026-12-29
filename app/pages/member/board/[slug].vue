@@ -1,7 +1,7 @@
 <template>
   <div class="board-meeting text-left">
     <NuxtLink to="/member/board" class="back-link mb-4 d-inline-block">
-      &larr; Alle styremøter
+      &larr; Alle møter
     </NuxtLink>
 
     <div v-if="loading" class="d-flex justify-center py-10">
@@ -9,13 +9,13 @@
     </div>
 
     <div v-else-if="error" style="color: #aaa;">
-      Fant ikke dette styremøtet.
+      Fant ikke dette møtet.
     </div>
 
     <template v-else-if="meeting">
       <header class="mb-5">
         <h1 class="font-weight-bold mb-2" style="font-size: 1.6rem;">
-          Styremøte nr. {{ meeting.number }}
+          {{ boardMeetingName(meeting) }}
         </h1>
         <p class="mb-1" style="color: #ddd; font-size: 14px;">{{ dateLine }}</p>
         <p v-if="meeting.location" class="mb-0" style="color: #888; font-size: 13px;">
@@ -38,26 +38,30 @@
           :class="{ 'tab-active': view === 'referat' }"
           @click="view = 'referat'"
         >
-          Referat
+          {{ minutesLabel(meeting.kind) }}
         </button>
       </div>
 
       <BoardMeetingDoc v-if="body" :key="view" :markdown="body" />
       <p v-else style="color: #aaa;">
-        {{ view === 'referat' ? 'Referatet er ikke skrevet ennå.' : 'Agendaen er ikke lagt ut ennå.' }}
+        {{ emptyText }}
       </p>
 
-      <BoardProtocolPanel :slug="meeting.slug" :has-minutes="!!meeting.minutesMd" />
+      <!-- Issuing builds a styreprotokoll. An årsmøte's minutes are their own signed document. -->
+      <BoardProtocolPanel v-if="!isGeneralMeeting(meeting.kind)" :slug="meeting.slug" :has-minutes="!!meeting.minutesMd" />
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
+import type { BoardMeetingKind } from '~/utils/boardMeetings'
+
 definePageMeta({ layout: 'member' })
 
 interface Meeting {
   slug: string
-  number: number
+  kind: BoardMeetingKind
+  number: number | null
   meetingDate: string
   startsAt: string | null
   endsAt: string | null
@@ -81,6 +85,12 @@ const body = computed(() => {
   const m = meeting.value
   if (!m) return ''
   return (view.value === 'referat' ? m.minutesMd : m.agendaMd) ?? ''
+})
+
+const emptyText = computed(() => {
+  if (view.value === 'agenda') return 'Agendaen er ikke lagt ut ennå.'
+  const general = meeting.value && isGeneralMeeting(meeting.value.kind)
+  return general ? 'Protokollen er ikke skrevet ennå.' : 'Referatet er ikke skrevet ennå.'
 })
 
 const dateLine = computed(() => {
