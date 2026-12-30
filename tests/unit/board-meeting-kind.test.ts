@@ -2,7 +2,7 @@
 // apart is the folder name, so that reading is what is pinned here.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { boardMeetingName, isGeneralMeeting, minutesLabel } from '../../app/utils/boardMeetings.ts'
+import { boardMeetingName, isGeneralMeeting, minutesLabel, signingMethodLabel } from '../../app/utils/boardMeetings.ts'
 import { classify, times, toSlug } from '../../scripts/board-meeting-files.mjs'
 
 test('a styremøte folder gives kind board and its series number', () => {
@@ -40,4 +40,6 @@ test('names and labels', () => {
   assert.equal(minutesLabel('board'), 'Referat')
   assert.equal(minutesLabel('extraordinary'), 'Protokoll')
   assert.equal(isGeneralMeeting('board'), false)
+  assert.equal(signingMethodLabel('mobai'), 'Mobai')
+  assert.equal(signingMethodLabel('manual'), 'registrert manuelt')
 })

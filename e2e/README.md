@@ -70,6 +70,8 @@ add `invest-4`; if nobody is in it yet, make it synthetic.
 
 - `board-meetings.spec.ts`: styremøter and årsmøter in one list, needs hq migration 058 and a
   sync of the hq meeting folders on the branch. Reads only.
+- `signed-minutes.spec.ts`: the signed PDF of an årsmøte, needs hq migrations 058 and 059, the
+  same sync, and the server started with `BOARD_PROTOCOLS_DIR`. Writes on the branch.
 - `meeting.spec.ts`: the general meeting (årsmøte) end to end, needs hq migration 045
   on the branch. The board creates and sets it up, the roster is the active Norwegian
   members (no retired, no Swedish-only), a member who is not on the board chairs, members

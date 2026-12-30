@@ -22,3 +22,11 @@ export function boardMeetingName(m: { kind: BoardMeetingKind; number: number | n
 export function minutesLabel(kind: BoardMeetingKind): string {
   return isGeneralMeeting(kind) ? 'Protokoll' : 'Referat'
 }
+
+/** How a signature was made, in the words the board reads. */
+export function signingMethodLabel(method: string): string {
+  if (method === 'bankid') return 'BankID'
+  if (method === 'mobai') return 'Mobai'
+  if (method === 'portal') return 'portal'
+  return 'registrert manuelt'
+}

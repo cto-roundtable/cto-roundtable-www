@@ -16,7 +16,10 @@ export default defineEventHandler(async (event) => {
 
   const objectKey = wantSigned ? keys.signedObjectKey : keys.pdfObjectKey
   if (!objectKey) {
-    throw createError({ statusCode: 404, message: 'Signert protokoll er ikke lastet opp ennå' })
+    throw createError({
+      statusCode: 404,
+      message: wantSigned ? 'Signert protokoll er ikke lastet opp ennå' : 'Denne protokollen finnes bare signert',
+    })
   }
 
   const object = await readBoardProtocolObject(objectKey)
