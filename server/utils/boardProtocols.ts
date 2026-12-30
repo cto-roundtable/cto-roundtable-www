@@ -212,7 +212,7 @@ export async function issueProtocol(options: IssueOptions): Promise<IssueResult>
   const sql = useDatabase()
 
   const meetings = await sql`
-    SELECT slug, number, title, meeting_date, starts_at, ends_at, location, status, minutes_md
+    SELECT slug, kind, number, title, meeting_date, starts_at, ends_at, location, status, minutes_md
     FROM board_meetings
     WHERE slug = ${options.meetingSlug}
     LIMIT 1
@@ -220,6 +220,11 @@ export async function issueProtocol(options: IssueOptions): Promise<IssueResult>
   const meeting = meetings[0]
   if (!meeting) {
     throw createError({ statusCode: 404, message: 'Fant ikke styremøtet' })
+  }
+  // This renders a styreprotokoll: styremøte number, § 6.3 quorum, vedtak 4's two
+  // signers. An årsmøte's minutes are written and signed as their own document.
+  if (meeting.kind !== 'board') {
+    throw createError({ statusCode: 409, message: 'Protokollen fra et årsmøte utstedes ikke her' })
   }
   if (!meeting.minutes_md) {
     throw createError({

@@ -255,6 +255,20 @@ unused, and no login can ask for them.
   for when the device flow is unavailable. Normal agents use `ctr login`.
   The token is printed once and revoked, never deleted. Revoking is still done here.
 
+### Styremøter and årsmøter (`/member/board`)
+
+One board-only list from `board_meetings`, told apart by `kind` (hq migration 058): `board`
+(numbered) or `ordinary` / `extraordinary` (an årsmøte held outside the portal, no number).
+An årsmøte run in the portal is the other thing, `general_meetings` (see Årsmøte below).
+Names and labels: `app/utils/boardMeetings.ts`. The folder name in ctoroundtable-hq decides the
+kind (`scripts/board-meeting-files.mjs`, unit-tested); a name that does not say is skipped.
+
+- Publish with `npm run sync:board-meetings -- <hq>/styret/møter --only <folder>`. Without
+  `--only` every referat is rewritten, and one edited after its protocol was signed then
+  shows as drifted.
+- An årsmøte has no protocol panel, and issuing one is a 409: the PDF renderer makes a
+  styreprotokoll. Its signed PDF has no home in the portal yet.
+
 ### Styreprotokoll (board minutes as signed PDF)
 
 Styremøte 2 (20.8.2026), vedtak 4: minutes are issued as a PDF and signed by two,

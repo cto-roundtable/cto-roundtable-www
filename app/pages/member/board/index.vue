@@ -1,9 +1,9 @@
 <template>
   <div class="board-meetings text-left">
     <header class="mb-6">
-      <h1 class="font-weight-bold mb-2" style="font-size: 1.6rem;">Styremøter</h1>
+      <h1 class="font-weight-bold mb-2" style="font-size: 1.6rem;">Styremøter og årsmøter</h1>
       <p style="color: #aaa; font-size: 14px;">
-        Agendaer og referater for styret i foreningen CTO Roundtable. Kun for styret.
+        Agendaer, referater og protokoller i foreningen CTO Roundtable. Kun for styret.
       </p>
     </header>
 
@@ -12,11 +12,11 @@
     </div>
 
     <div v-else-if="error" style="color: #aaa;">
-      Fikk ikke hentet styremøtene. Prøv å laste siden på nytt.
+      Fikk ikke hentet møtene. Prøv å laste siden på nytt.
     </div>
 
     <div v-else-if="!meetings.length" style="color: #aaa;">
-      Ingen styremøter er lagt inn ennå.
+      Ingen møter er lagt inn ennå.
     </div>
 
     <template v-else>
@@ -31,9 +31,10 @@
           >
             <div class="feed-card">
               <div class="d-flex align-center flex-wrap mb-2" style="gap: 8px;">
-                <span class="meeting-title">Styremøte nr. {{ m.number }}</span>
+                <span class="meeting-title">{{ boardMeetingName(m) }}</span>
+                <span v-if="isGeneralMeeting(m.kind)" class="tag tag-arsmote">Årsmøte</span>
                 <span v-if="m.hasAgenda" class="tag tag-agenda">Agenda</span>
-                <span v-if="m.hasMinutes" class="tag tag-referat">Referat</span>
+                <span v-if="m.hasMinutes" class="tag tag-referat">{{ minutesLabel(m.kind) }}</span>
               </div>
               <p class="meeting-date mb-1">{{ dateLine(m) }}</p>
               <p v-if="m.location" class="meta mb-0">{{ m.location }}</p>
@@ -53,9 +54,10 @@
           >
             <div class="feed-card">
               <div class="d-flex align-center flex-wrap mb-2" style="gap: 8px;">
-                <span class="meeting-title">Styremøte nr. {{ m.number }}</span>
+                <span class="meeting-title">{{ boardMeetingName(m) }}</span>
+                <span v-if="isGeneralMeeting(m.kind)" class="tag tag-arsmote">Årsmøte</span>
                 <span v-if="m.hasAgenda" class="tag tag-agenda">Agenda</span>
-                <span v-if="m.hasMinutes" class="tag tag-referat">Referat</span>
+                <span v-if="m.hasMinutes" class="tag tag-referat">{{ minutesLabel(m.kind) }}</span>
               </div>
               <p class="meeting-date mb-1">{{ dateLine(m) }}</p>
               <p v-if="m.location" class="meta mb-0">{{ m.location }}</p>
@@ -68,11 +70,14 @@
 </template>
 
 <script setup lang="ts">
+import type { BoardMeetingKind } from '~/utils/boardMeetings'
+
 definePageMeta({ layout: 'member' })
 
 interface Meeting {
   slug: string
-  number: number
+  kind: BoardMeetingKind
+  number: number | null
   meetingDate: string
   startsAt: string | null
   endsAt: string | null
@@ -189,5 +194,10 @@ function dateLine(m: Meeting): string {
 
 .tag-referat {
   background: #4caf50;
+}
+
+.tag-arsmote {
+  background: none;
+  border: 1px solid rgba(255, 255, 255, 0.45);
 }
 </style>
