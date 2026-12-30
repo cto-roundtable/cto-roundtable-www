@@ -33,13 +33,19 @@ variable "image_tag" {
 
 variable "pii_enabled" {
   description = <<-EOT
-    Wire NUXT_PII_KEYS (secret www-pii-key) and NUXT_PII_READER_PERSON_IDS into the
-    service. On since 2026-12-29, when www-pii-key got its first version. In a new
+    Wire NUXT_PII_KEYS (secret var.pii_key_secret) and NUXT_PII_READER_PERSON_IDS into the
+    service. On since 2026-12-29, when var.pii_key_secret got its first version. In a new
     project it must be false until the secret has a version (main.tf, "National ID
     numbers"): a revision pointing at a secret with no version does not start.
   EOT
   type        = bool
   default     = true
+}
+
+variable "pii_key_secret" {
+  description = "Secret with the ID-number key, in Snorre's own project (main.tf, \"National ID numbers\"). The www service account needs secretAccessor on it before this is applied."
+  type        = string
+  default     = "projects/personal-projects-252620/secrets/ctori4-www-pii-key"
 }
 
 variable "pii_reader_person_ids" {

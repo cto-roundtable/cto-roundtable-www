@@ -132,20 +132,23 @@ resource "google_secret_manager_secret_iam_member" "ingest_api_key" {
 # National ID numbers (CTORI confirmation step, ctori-4 item formation, Snorre
 # 2026-12-21: "make sure that it's all encrypted ... Only I can see it").
 #
-# www-pii-key holds the AES-256-GCM keys the portal encrypts fødselsnummer /
-# personnummer with before they reach Neon (server/utils/pii.ts). Value format:
-# "1:<base64 of 32 random bytes>" (rotation: "1:<old>,2:<new>"; the highest encrypts).
-# Only the www service account can read it; Neon and every box see ciphertext.
+# The AES-256-GCM keys the portal encrypts fødselsnummer / personnummer with before
+# they reach Neon (server/utils/pii.ts). Value format: "1:<base64 of 32 random bytes>"
+# (rotation: "1:<old>,2:<new>"; the highest encrypts).
 #
-# Order, so a revision never points at a secret with no version:
-#   1. tofu apply                       (creates the shell + the accessor, no env yet)
-#   2. add the first version, generated in place, never printed:
-#        openssl rand -base64 32 | sed 's/^/1:/' | tr -d '\n' | \
-#          gcloud secrets versions add www-pii-key --data-file=-
-#   3. set pii_enabled = true in terraform.tfvars, tofu apply   (wires NUXT_PII_KEYS
-#      and NUXT_PII_READER_PERSON_IDS into the service)
-# Back up the key outside GCP (Snorre's password manager): without it the stored
-# numbers cannot be read by anyone.
+# The key lives in SNORRE'S OWN Google Cloud project (var.pii_key_secret), not here:
+# several people and the agent box's tofu-runner can read every secret in this
+# project, which breaks "only I can see it" (found 2026-12-30). There, only Snorre
+# reads it, plus the www service account on that one secret. He creates it and gives
+# that access himself; tofu only points at it. Without the key the stored numbers
+# cannot be read by anyone, so it is never deleted while there are numbers.
+#
+# Honest limit: whoever can deploy code as the www service account could still make
+# the portal reveal it. That is a deploy, which leaves a trace, not a quiet read.
+#
+# google_secret_manager_secret.pii_key below is the first key (29 Dec 2026), never
+# used on a real number. Remove it, and its accessor, once the service runs on the
+# new one.
 # -----------------------------------------------------------------------------
 
 resource "google_secret_manager_secret" "pii_key" {
@@ -285,7 +288,7 @@ resource "google_cloud_run_v2_service" "www" {
           name = "NUXT_PII_KEYS"
           value_source {
             secret_key_ref {
-              secret  = google_secret_manager_secret.pii_key.secret_id
+              secret  = var.pii_key_secret
               version = "latest"
             }
           }
