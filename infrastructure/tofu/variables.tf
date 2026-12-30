@@ -34,11 +34,12 @@ variable "image_tag" {
 variable "pii_enabled" {
   description = <<-EOT
     Wire NUXT_PII_KEYS (secret www-pii-key) and NUXT_PII_READER_PERSON_IDS into the
-    service. Leave false until www-pii-key has its first version (main.tf, "National
-    ID numbers"): a revision pointing at a secret with no version does not start.
+    service. On since 2026-12-29, when www-pii-key got its first version. In a new
+    project it must be false until the secret has a version (main.tf, "National ID
+    numbers"): a revision pointing at a secret with no version does not start.
   EOT
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "pii_reader_person_ids" {
