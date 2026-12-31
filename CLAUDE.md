@@ -899,7 +899,7 @@ binds nobody, and steps 5 + 6, the **binding confirmation** with encrypted ID nu
   `invest-offering.mjs board`); holding subscribers give the org nr instead.
 - **National ID numbers** (decisions/2026-12-21-fnr-only-snorre.md): `server/utils/pii.ts`
   encrypts with AES-256-GCM before the INSERT into `person_national_ids` (AAD = person, country,
-  kind; `key_version`), with keys from `NUXT_PII_KEYS` (Secret Manager `www-pii-key`, tofu
+  kind; `key_version`), with keys from `NUXT_PII_KEYS` (Secret Manager `ctori4-www-pii-key` in Snorre's own project, tofu
   `pii_enabled`). Neon and every box see ciphertext. The member never reads it back (once, the
   last two digits, right after saving). No key = the field is not offered. Checksums: fnr and
   D-nummer mod 11, personnummer and samordningsnummer Luhn. **Decrypted in one place**:
@@ -956,7 +956,7 @@ person, whatever they answered in the cookie banner. PostHog stays for everythin
 | `POSTHOG_TOKEN` | Public | PostHog analytics |
 | `NUXT_ADMISSIONS_ENABLED` | Server only | Feature flag: member admission votes (`true` = on; unset = hidden) |
 | `NUXT_ADMISSIONS_SWEDEN_ENABLED` | Server only | Feature flag: Sweden admission votes, independent of Norway's (`true` = on; unset = hidden) |
-| `NUXT_PII_KEYS` | Server only | National ID encryption keys, `1:<base64 32 bytes>[,2:...]` (Secret Manager `www-pii-key`). Unset = no ID field |
+| `NUXT_PII_KEYS` | Server only | National ID encryption keys, `1:<base64 32 bytes>[,2:...]` (Secret Manager `ctori4-www-pii-key` in Snorre's own project). Unset = no ID field |
 | `NUXT_PII_READER_PERSON_IDS` | Server only | Person ids that may decrypt national IDs (the stiftelse export). Snorre only |
 
 See `.env.example` for template.

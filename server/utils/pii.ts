@@ -6,7 +6,7 @@
 //   ciphertext column = iv || tag || encrypted bytes.
 // - The person, country and kind are the additional data (AAD), so a ciphertext copied onto
 //   another person's row does not decrypt.
-// - Keys come ONLY from the Cloud Run env (NUXT_PII_KEYS, from Secret Manager `www-pii-key`,
+// - Keys come ONLY from the Cloud Run env (NUXT_PII_KEYS, from Secret Manager `ctori4-www-pii-key`,
 //   infrastructure/tofu/main.tf): "1:<base64 32 bytes>[,2:<base64 32 bytes>...]". The highest
 //   version encrypts; every listed version decrypts, which is the rotation path (add 2,
 //   re-encrypt, then drop 1). Neon holds ciphertext only, so a box agent with DATABASE_URL
